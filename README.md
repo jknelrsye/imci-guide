@@ -41,6 +41,11 @@ npm run verify             # tests + 540 generated invariant cases
   twice daily for 5 days with the syrup concentration; ciprofloxacin 15 mg/kg twice daily
   for 3 days; zinc and iron daily for 14 days; mebendazole 500 mg single dose; the full
   Plan C regimen in the block; ORS teaching and the two take-home packets.
+- **Findings travel with the plan.** The result screen carries an "Assessment findings" card
+  and the copied summary starts with the findings — age, weight, temperature, danger signs,
+  respiratory rate against the age cut-off, hydration signs, malaria risk and test, MUAC,
+  pallor, feeding — then the classifications with their instructions, then the follow-up.
+  That is the note you paste into the chart, not just a list of drugs.
 - **Follow-up interval** is the earliest one among the classifications, with the
   "return immediately" list for the route.
 - **Reference tab** with fast-breathing cut-offs, danger signs, dehydration rules,

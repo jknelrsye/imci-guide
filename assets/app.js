@@ -564,6 +564,120 @@ function doseHTML(d) {
   return rows.length ? `<div class="dose">${rows.join('')}</div>` : '';
 }
 
+function findingsRows() {
+  const p = S.patient;
+  const child = S.route === 'child';
+  const rows = [];
+  const yes = (v) => (v ? 'yes' : 'no');
+
+  rows.push(['Age', child ? `${p.ageMonths} months` : `${p.ageDays} days${typeof p.ageDays === 'number' && p.ageDays < 7 ? ' (< 1 week)' : ''}`]);
+  if (typeof p.weightKg === 'number') rows.push(['Weight', `${p.weightKg} kg`]);
+  if (typeof p.tempC === 'number') {
+    const t = p.tempC;
+    rows.push(['Temperature', `${t} °C${t >= 37.5 ? ' (fever)' : t < 35.5 ? ' (low)' : ''}`]);
+  }
+
+  if (child) {
+    const dg = Object.entries(S.danger).filter(([, v]) => v === true).map(([k]) => ({
+      unableToDrink: 'not able to drink or breastfeed',
+      vomitsEverything: 'vomits everything',
+      convulsions: 'convulsions during this illness',
+      convulsingNow: 'convulsing now',
+      lethargic: 'lethargic or unconscious',
+    }[k]));
+    rows.push(['Danger signs', dg.length ? dg.join('; ') : 'none']);
+
+    const c = S.cough;
+    if (c.present) {
+      const th = FAST_BREATHING(p.ageMonths);
+      const bits = [];
+      if (c.days != null) bits.push(`${c.days} days`);
+      if (c.breaths != null) bits.push(`RR ${c.breaths}/min (fast ≥ ${th})${c.breaths >= th ? ' — FAST' : ''}`);
+      bits.push(`chest indrawing ${yes(c.chestIndrawing)}`);
+      bits.push(`stridor ${yes(c.stridor)}`);
+      if (c.wheezing) bits.push(`wheeze yes${c.wheezePersists === false ? ' (cleared after bronchodilator)' : ''}`);
+      if (c.spo2 != null) bits.push(`SpO₂ ${c.spo2}%`);
+      rows.push(['Cough', bits.join('; ')]);
+    } else rows.push(['Cough', 'none']);
+
+    const d = S.diarrhoea;
+    if (d.present) {
+      const bits = [`${d.days ?? '?'} days`, `blood in stool ${yes(d.bloodInStool)}`];
+      bits.push(`condition ${d.condition || 'normal'}`, `sunken eyes ${yes(d.sunkenEyes)}`, `drinking ${d.drinking || 'normal'}`, `skin pinch ${d.skinPinch || 'normal'}`);
+      rows.push(['Diarrhoea', bits.join('; ')]);
+    } else rows.push(['Diarrhoea', 'none']);
+
+    const f = S.fever;
+    if (f.present) {
+      const bits = [`${f.days ?? '?'} days`];
+      if (f.malariaRisk) bits.push(`malaria risk ${f.malariaRisk}`);
+      if (f.test && f.test !== 'notDone') bits.push(`test ${f.test}`);
+      else if (f.malariaRisk && f.malariaRisk !== 'none') bits.push('no malaria test');
+      bits.push(`stiff neck ${yes(f.stiffNeck)}`);
+      if (f.measlesNow) bits.push('measles now or in the last 3 months');
+      if (f.pusEye) bits.push('pus from the eye');
+      if (f.cornealClouding) bits.push('corneal clouding');
+      if (f.mouthUlcers) bits.push('mouth ulcers');
+      rows.push(['Fever', bits.join('; ')]);
+    } else if (f.measlesNow) rows.push(['Fever', 'none; measles now or in the last 3 months']);
+    else rows.push(['Fever', 'none']);
+
+    const e = S.ear;
+    if (e.present) {
+      const bits = [`ear pain ${yes(e.pain)}`, `discharge ${yes(e.discharge)}`];
+      if (e.discharge && e.dischargeDays != null) bits.push(`${e.dischargeDays} days`);
+      bits.push(`tender swelling behind the ear ${yes(e.tenderSwelling)}`);
+      rows.push(['Ear', bits.join('; ')]);
+    } else rows.push(['Ear', 'no problem']);
+
+    const n = S.nutrition;
+    const nut = [];
+    if (n.oedemaBothFeet) nut.push('oedema of both feet');
+    if (n.muacMm != null) nut.push(`MUAC ${n.muacMm} mm`);
+    if (n.wfhZ != null) nut.push(`WFH/L ${n.wfhZ} z`);
+    if (n.appetite) nut.push(`appetite test ${n.appetite === 'pass' ? 'passed' : 'failed'}`);
+    rows.push(['Nutrition', nut.length ? nut.join('; ') : 'not measured']);
+
+    rows.push(['Anaemia', `palmar pallor ${S.anaemia.pallor || 'none'}`]);
+    rows.push(['HIV', S.hiv.motherStatus === 'unknown' ? 'not tested / unknown' : `mother ${S.hiv.motherStatus}`]);
+  } else {
+    const s = S.severe;
+    const signs = [];
+    if (s.notFeedingWell) signs.push('not feeding well');
+    if (s.convulsions) signs.push('convulsions');
+    if (s.breaths != null) signs.push(`RR ${s.breaths}/min${s.breaths >= 60 ? ' — FAST' : ''}`);
+    if (s.severeChestIndrawing) signs.push('severe chest indrawing');
+    if (s.grunting) signs.push('grunting');
+    if (s.movement === 'stimulated') signs.push('movement only when stimulated');
+    if (s.movement === 'none') signs.push('no movement');
+    if (s.umbilicusRedPus) signs.push('umbilicus red or pus');
+    if (s.skinPustules) signs.push('skin pustules');
+    rows.push(['Severe signs', signs.length ? signs.join('; ') : 'none']);
+
+    const j = S.jaundice;
+    rows.push(['Jaundice', j.present ? `yes${j.onsetUnder24h ? '; before 24 hours' : ''}${j.palmsSolesYellow ? '; palms and soles yellow' : ''}` : 'no']);
+
+    const d = S.diarrhoea;
+    if (d.present) {
+      rows.push(['Diarrhoea', `${d.days ?? '?'} days; sunken eyes ${yes(d.sunkenEyes)}; skin pinch ${d.skinPinch || 'normal'}; movement ${S.severe.movement || 'normal'}`]);
+    } else rows.push(['Diarrhoea', 'none']);
+
+    const fd = S.feeding;
+    const fb = [];
+    if (fd.feedsPerDay != null) fb.push(`${fd.feedsPerDay} feeds/24 h`);
+    if (fd.notAttached) fb.push('not well attached');
+    if (fd.notSuckling) fb.push('not suckling effectively');
+    if (fd.otherFoods) fb.push('other foods or drinks');
+    if (fd.thrush) fb.push('thrush');
+    if (fd.lowWeight) fb.push('low weight for age');
+    rows.push(['Feeding', fb.length ? fb.join('; ') : 'breastfeeding well']);
+    rows.push(['HIV', S.hiv.motherStatus === 'unknown' ? 'not tested / unknown' : `mother ${S.hiv.motherStatus}`]);
+  }
+
+  if (S.immunisation.length) rows.push(['Given today', S.immunisation.join(', ')]);
+  return rows;
+}
+
 function resultHTML(r) {
   const order = { pink: 0, yellow: 1, green: 2 };
   const list = [...r.classifications].sort((a, b) => order[a.color] - order[b.color]);
@@ -593,10 +707,16 @@ function resultHTML(r) {
 
   const followUp = r.urgentReferral ? null : r.followUpDays;
 
+  const findings = findingsRows();
   const summary = [
     `IMCI (${infant ? 'young infant' : 'child'}) — ${new Date().toLocaleDateString()}`,
-    ...list.map((c) => `• ${c.label}`),
-    ...list.flatMap((c) => c.actions.filter((a) => a.id !== 'return1').map((a) => `   - ${a.text}`)),
+    'FINDINGS',
+    ...findings.map(([k, v]) => `  ${k}: ${v}`),
+    'CLASSIFICATION',
+    ...list.flatMap((c) => [
+      `• ${c.label}`,
+      ...c.actions.filter((a) => a.id !== 'return1').map((a) => `   - ${a.text}`),
+    ]),
     followUp ? `Follow-up: ${followUp} days` : 'Refer urgently.',
   ].join('\n');
 
@@ -611,6 +731,16 @@ function resultHTML(r) {
       <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Also assessed</div>
       <div class="chips" style="margin-top:0">${compact.map((c) => `<span class="pill green" style="margin:0">${esc(c.label)}</span>`).join('')}</div>
     </div>` : ''}
+  </div>
+  <div class="card tight">
+    <details class="ref" style="border:0;padding:0;margin:0">
+      <summary>Assessment findings</summary>
+      <div class="body">
+        <table class="summ">
+          ${findings.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
+        </table>
+      </div>
+    </details>
   </div>
   <div class="return">
     <h3>Return immediately if</h3>

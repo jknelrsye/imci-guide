@@ -73,7 +73,9 @@ export const doses = {
 
     const head = {
       rowAge: r.rowAge,
-      childAge: ageText(m),
+      // Only name the child's own age band when it differs from the dose band,
+      // otherwise the card repeats itself.
+      ...(inAgeBand ? {} : { childAge: ageText(m) }),
       kg: r.kg,
       basis: typeof kg === 'number' ? 'weight' : 'age',
     };
