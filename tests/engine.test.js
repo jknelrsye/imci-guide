@@ -647,3 +647,57 @@ test('p.12 the amoxicillin block flags a fixed dose that is high for the weight'
 test('p.12 ciprofloxacin warns about the tablet form for infants', () => {
   assert.match(doses.ciprofloxacin(2).note, /suspension/);
 });
+
+test('p.29 an HIV-exposed infant gets a nevirapine dose, not a generic line', () => {
+  const r = classifyYoungInfant(infant({ weightKg: 3.4, ageDays: 21, hiv: { motherStatus: 'positive' } }));
+  const c = r.classifications.find((x) => x.id === 'hiv-exposed');
+  const d = c.actions.find((a) => a.id === 'arv').dose;
+  assert.match(d.dose, /15 mg/);
+  assert.match(d.drug, /Nevirapine/);
+});
+
+test('p.17 diazepam states its strength and route', () => {
+  const d = doses.diazepam(3);
+  assert.match(d.strength, /5 mg\/ml/);
+  assert.match(d.strength, /per rectum/);
+});
+
+test('p.13 paracetamol caps the frequency at four doses a day', () => {
+  assert.match(doses.paracetamolChild(18, 11).freq, /4 doses in 24 hours/);
+  assert.match(doses.paracetamolChild(2, 4.5).freq, /4 doses in 24 hours/);
+});
+
+test('p.13 artemether-lumefantrine refuses to guess below 5 kg', () => {
+  assert.match(doses.artemetherLumefantrine(4.2), /Below 5 kg/);
+  assert.match(doses.artemetherLumefantrine(6), /1 tablet/);
+});
+
+test('p.5 persistent diarrhoea restores the extra vitamin A dose', () => {
+  const r = classifySickChild(child({ diarrhoea: { present: true, days: 16 } }));
+  const c = r.classifications.find((x) => x.id === 'persistent-diarrhoea');
+  assert.ok(c.actions.some((a) => a.id === 'vitA2'));
+  assert.ok(c.actions.some((a) => a.id === 'mm'));
+});
+
+test('p.9 NO ANAEMIA carries no treatment, as in the chart', () => {
+  const r = classifySickChild(child({ anaemia: { pallor: 'none' } }));
+  const c = r.classifications.find((x) => x.id === 'no-anaemia');
+  assert.equal(c.actions.length, 0);
+});
+
+test('p.25 the keep-warm advice appears only for a low-weight infant', () => {
+  const withLow = classifyYoungInfant(infant({ feeding: { feedsPerDay: 9, lowWeight: true } }));
+  const without = classifyYoungInfant(infant({ feeding: { feedsPerDay: 5 } }));
+  const a = withLow.classifications.find((x) => x.id === 'feeding-problem');
+  const b = without.classifications.find((x) => x.id === 'feeding-problem');
+  assert.ok(a.actions.some((x) => x.id === 'warm'));
+  assert.ok(!b.actions.some((x) => x.id === 'warm'));
+});
+
+test('p.6 a referred child gets one clinic dose of paracetamol, not a home course', () => {
+  const r = classifySickChild(child({ fever: { present: true, malariaRisk: 'high', test: 'positive', stiffNeck: true } }));
+  const c = r.classifications.find((x) => x.id === 'very-severe-febrile');
+  const p = c.actions.find((a) => a.id === 'para-clinic');
+  assert.ok(p);
+  assert.ok(!/every 6 hours/.test(p.text));
+});

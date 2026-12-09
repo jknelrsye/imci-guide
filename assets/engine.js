@@ -52,7 +52,7 @@ export const doses = {
     const tail = { amount: `${mg} mg per dose` };
     if (typeof kg === 'number') {
       tail.perKg = `${Math.round(mg / kg)} mg/kg/dose`;
-      if ((mg / kg) * 2 > 80) {
+      if ((mg / kg) * 2 > 90) {
         const targetDoseMg = Math.round((kg * 45) / 2);
         const targetMl = Math.round((targetDoseMg / 50) * 10) / 10;
         tail.note = `The chart's fixed dose is high for ${kg} kg (${Math.round((mg / kg) * 2)} mg/kg/day). The usual target is 40–45 mg/kg/day: if syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily.`;
@@ -84,7 +84,7 @@ export const doses = {
         return {
           form: 'Syrup 120 mg/5 ml',
           dose: '3 – 5 ml',
-          freq: 'Every 6 hours until the fever or ear pain is gone',
+          freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
           note: 'Enter a weight for an exact dose. Do not give tablets to an infant.',
         };
       }
@@ -94,7 +94,7 @@ export const doses = {
         form: 'Syrup 120 mg/5 ml',
         dose: `${ml} ml`,
         amount: `${mg} mg (15 mg/kg)`,
-        freq: 'Every 6 hours until the fever or ear pain is gone',
+        freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
         note: 'Do not give tablets to an infant.',
       };
     }
@@ -105,7 +105,7 @@ export const doses = {
         tab500: '1/4 tablet',
         syrup: `${Math.round((100 / perMl) * 10) / 10} ml`,
         amount: '100 mg per dose',
-        freq: 'Every 6 hours until the fever or ear pain is gone',
+        freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
       };
     }
     return {
@@ -114,11 +114,8 @@ export const doses = {
       tab500: '1/2 tablet',
       syrup: `${Math.round((150 / perMl) * 10) / 10} ml`,
       amount: '150 mg per dose',
-      freq: 'Every 6 hours until the fever or ear pain is gone',
+      freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
     };
-  },
-  paracetamolInfant() {
-    return { age: 'Young infant (4 – <6 kg)', tab100: '—', syrup120: '2 ml', syrup: 'Paracetamol syrup 120 mg/5 ml' };
   },
   /** Zinc 20 mg, daily for 14 days (Plan A, p.20). */
   zinc(m) {
@@ -163,6 +160,7 @@ export const doses = {
   /** Artemether-lumefantrine, twice daily for 3 days (p.13). */
   artemetherLumefantrine(kg) {
     if (!kg) return 'Weight needed: 1 tablet per dose for 5 – <14 kg, 2 tablets for 14 – 19 kg';
+    if (kg < 5) return 'Below 5 kg — outside the chart table: dose by weight and check national malaria guidance';
     if (kg < 10) return '1 tablet per dose (5 – <10 kg)';
     if (kg < 14) return '1 tablet per dose (10 – <14 kg)';
     return '2 tablets per dose (14 – <19 kg)';
@@ -203,10 +201,11 @@ export const doses = {
   },
   /** Diazepam per rectum to stop convulsions (p.17). */
   diazepam(m) {
-    if (m < 6) return { age: '2 up to 6 months (5 – 7 kg)', volume: '0.5 ml' };
-    if (m < 12) return { age: '6 up to 12 months (7 – <10 kg)', volume: '1.0 ml' };
-    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', volume: '1.5 ml' };
-    return { age: '3 years up to 5 years (14 – 19 kg)', volume: '2.0 ml' };
+    const strength = '5 mg/ml (10 mg in 2 ml), per rectum';
+    if (m < 6) return { age: '2 up to 6 months (5 – 7 kg)', volume: '0.5 ml', strength };
+    if (m < 12) return { age: '6 up to 12 months (7 – <10 kg)', volume: '1.0 ml', strength };
+    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', volume: '1.5 ml', strength };
+    return { age: '3 years up to 5 years (14 – 19 kg)', volume: '2.0 ml', strength };
   },
   /** Cotrimoxazole prophylaxis (p.12). */
   cotrimoxazole(m) {
@@ -264,7 +263,7 @@ export function classifySickChild(p) {
     urgent = true;
     out.push(
       cls('very-severe-disease', 'VERY SEVERE DISEASE', 'pink', 'general danger sign', [
-        { id: 'diazepam', text: 'Give diazepam if convulsing now', dose: doses.diazepam(m) },
+        { id: 'diazepam', text: 'Give diazepam (per rectum) if the child is convulsing now', dose: doses.diazepam(m) },
         { id: 'complete', text: 'Quickly complete the assessment' },
         { id: 'prereferral', text: 'Give any pre-referral treatment immediately' },
         { id: 'sugar', text: 'Treat to prevent low blood sugar' },
@@ -403,8 +402,11 @@ export function classifySickChild(p) {
               ]
             : [
                 { id: 'feed-pd', text: 'Advise the mother on feeding a child who has PERSISTENT DIARRHOEA' },
-                { id: 'vitA2', text: 'Give multivitamins and minerals (including zinc) for 14 days', dose: doses.zinc(m) },
+                { id: 'mm', text: 'Give multivitamins and minerals (including zinc) for 14 days', dose: { zinc: doses.zinc(m).dose } },
+                { id: 'vitA2', text: 'Give an extra dose of Vitamin A', dose: m >= 6 ? doses.vitaminA(m) : { note: 'Under 6 months: use the national vitamin A dose for this age.' } },
                 { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
+              ], [
+                'Do not give vitamin A if the child had a dose within the past month or is on RUTF for severe acute malnutrition.',
               ],
         ),
       );
@@ -431,6 +433,11 @@ export function classifySickChild(p) {
       text: 'Give paracetamol for high fever (38.5 °C or above): one dose in the clinic now, then every 6 hours until the high fever is gone',
       dose: doses.paracetamolChild(m, kg),
     };
+    const paracetamolClinic = {
+      id: 'para-clinic',
+      text: 'Give one dose of paracetamol in the clinic for high fever (38.5 °C or above)',
+      dose: doses.paracetamolChild(m, kg),
+    };
 
     if (convulsion) {
       urgent = true;
@@ -439,7 +446,7 @@ export function classifySickChild(p) {
           { id: 'artesunate', text: 'Give the first dose of artesunate (rectal suppository or IM) or quinine for severe malaria, then refer urgently', when: risk !== 'none', dose: doses.artesunateSupp(m) },
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
           { id: 'sugar', text: 'Treat the child to prevent low blood sugar' },
-          paracetamolLine,
+          paracetamolClinic,
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ], [
           'Give one dose of paracetamol in clinic for high fever (38.5 °C or above).',
@@ -564,7 +571,7 @@ export function classifySickChild(p) {
     out.push(
       cls('anaemia', 'ANAEMIA', 'yellow', 'anaemia', [
         { id: 'iron', text: 'Give iron, one dose daily for 14 days', dose: doses.iron(m) },
-        { id: 'meb', text: 'Give mebendazole 500 mg as a single dose in clinic, if the child is 1 year or older and has not had a dose in the previous 6 months', when: m >= 12, dose: { dose: '500 mg single dose' } },
+        { id: 'meb', text: 'Give mebendazole 500 mg as a single dose in clinic, if hookworm or whipworm are a problem in your area, the child is 1 year or older, and has had no dose in the previous 6 months', when: m >= 12, dose: { dose: '500 mg single dose' } },
         { id: 'return1', text: 'Advise mother when to return immediately' },
         { id: 'fu14', text: 'Follow-up in 14 days', days: 14 },
       ], [
@@ -573,15 +580,12 @@ export function classifySickChild(p) {
     );
   } else {
     out.push(
-      cls('no-anaemia', 'NO ANAEMIA', 'green', 'anaemia', [
-        { id: 'feed-2y', text: 'If the child is less than 2 years old, assess the child\'s feeding and counsel the mother according to the feeding recommendations', when: m < 24 },
-        { id: 'feed-fu', text: 'If feeding problem, follow-up in 5 days', when: m < 24 },
-      ]),
+      cls('no-anaemia', 'NO ANAEMIA', 'green', 'anaemia', []),
     );
   }
 
   /* ---- HIV ---------------------------------------------------------- */
-  const hiv = classifyHiv(p.hiv || {}, m, false);
+  const hiv = classifyHiv(p.hiv || {}, m, false, kg, p.ageDays);
   if (hiv) out.push(hiv);
 
   /* ---- Acute malnutrition (last: needs other severe classifications) */
@@ -798,7 +802,7 @@ export function classifyYoungInfant(p) {
   }
 
   /* ---- HIV ------------------------------------------------------------ */
-  const hiv = classifyHiv(p.hiv || {}, m, true);
+  const hiv = classifyHiv(p.hiv || {}, m, true, kg, p.ageDays);
   if (hiv) out.push(hiv);
 
   /* ---- Feeding / low weight ------------------------------------------ */
@@ -820,7 +824,7 @@ export function classifyYoungInfant(p) {
           { id: 'freq', text: 'If breastfeeding less than 8 times in 24 hours, advise to increase frequency of feeding — breastfeed as often and as long as the infant wants, day and night', when: typeof f.feedsPerDay === 'number' && f.feedsPerDay < 8 },
           { id: 'other-foods', text: 'If receiving other foods or drinks, counsel the mother about breastfeeding more, reducing other foods or drinks, and using a cup', when: !!f.otherFoods },
           { id: 'relactation', text: 'If not breastfeeding at all, refer for breastfeeding counselling and possible relactation; advise about correctly preparing breast-milk substitutes and using a cup', when: f.breastfed === false },
-          { id: 'warm', text: 'Advise the mother how to feed and keep the low weight infant warm at home' },
+          { id: 'warm', text: 'If low weight for age: advise the mother how to feed and keep the infant warm at home', when: !!f.lowWeight },
           { id: 'thrush', text: 'If thrush, teach the mother to treat thrush at home', when: !!f.thrush },
           { id: 'homecare', text: 'Advise mother to give home care for the young infant' },
           { id: 'fu2', text: 'Follow up any feeding problem or thrush in 2 days', days: 2 },
@@ -858,7 +862,9 @@ export function classifyYoungInfant(p) {
 /* Shared sub-classifications                                          */
 /* ------------------------------------------------------------------ */
 
-export function classifyHiv(h, ageMonths, isInfant) {
+const p_ageWeeks = (ageDays) => (typeof ageDays === 'number' ? ageDays / 7 : null);
+
+export function classifyHiv(h, ageMonths, isInfant, weightKg, ageDays) {
   const mother = h.motherStatus || 'unknown';
   const viro = h.childVirological || 'notDone';
   const sero = h.childSerological || 'notDone';
@@ -875,7 +881,7 @@ export function classifyHiv(h, ageMonths, isInfant) {
         ]
       : [
           { id: 'art', text: 'Initiate ART treatment and HIV care' },
-          { id: 'ctx', text: 'Give cotrimoxazole prophylaxis', dose: doses.cotrimoxazole(ageMonths) },
+          { id: 'ctx', text: 'Give cotrimoxazole prophylaxis once daily', dose: doses.cotrimoxazole(ageMonths) },
           { id: 'feed', text: "Assess the child's feeding and provide appropriate counselling to the mother" },
           { id: 'homecare', text: 'Advise the mother on home care' },
           { id: 'tb', text: 'Assess or refer for TB assessment and INH preventive therapy' },
@@ -894,13 +900,13 @@ export function classifyHiv(h, ageMonths, isInfant) {
     return cls('hiv-exposed', 'HIV EXPOSED', 'yellow', 'HIV', isInfant
       ? [
           { id: 'ctx2', text: 'Give cotrimoxazole prophylaxis from age 4–6 weeks' },
-          { id: 'arv', text: 'Start or continue PMTCT ARV prophylaxis as per national recommendations' },
+          { id: 'arv', text: 'Start or continue PMTCT ARV prophylaxis as per national recommendations', dose: doses.nvp(weightKg ? weightKg * 1000 : null, p_ageWeeks(ageDays)) },
           { id: 'test', text: 'Do virological test at age 4–6 weeks, or repeat 6 weeks after the child stops breastfeeding' },
           { id: 'homecare', text: 'Advise the mother on home care' },
           { id: 'fu', text: 'Follow-up regularly as per national guidelines' },
         ]
       : [
-          { id: 'ctx', text: 'Give cotrimoxazole prophylaxis', dose: doses.cotrimoxazole(ageMonths) },
+          { id: 'ctx', text: 'Give cotrimoxazole prophylaxis once daily', dose: doses.cotrimoxazole(ageMonths) },
           { id: 'arv', text: 'Start or continue ARV prophylaxis as recommended' },
           { id: 'test', text: 'Do virological test to confirm HIV status' },
           { id: 'feed', text: "Assess the child's feeding and provide appropriate counselling to the mother" },

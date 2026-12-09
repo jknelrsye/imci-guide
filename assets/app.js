@@ -232,14 +232,16 @@ function stepDiarrhoea() {
   if (!d.present) {
     return sectionHead('diarrhoea.present', 'Does the child have diarrhoea?', infant ? 'Stools that have changed from usual and are many and watery. Frequent semi-solid breastfed stools are not diarrhoea.' : 'Three or more loose or watery stools a day, or blood in the stool.');
   }
+  const movementAbnormal = infant && S.severe.movement && S.severe.movement !== 'normal';
+  const condition = movementAbnormal ? 'lethargic' : d.condition;
   const severe = [
-    d.condition === 'lethargic',
+    condition === 'lethargic',
     d.sunkenEyes,
     !infant && (d.drinking === 'notAble' || d.drinking === 'poorly'),
     d.skinPinch === 'verySlow',
   ].filter(Boolean).length;
   const some = [
-    d.condition === 'restless',
+    condition === 'restless',
     d.sunkenEyes,
     !infant && d.drinking === 'eagerly',
     d.skinPinch === 'slow',
@@ -259,11 +261,17 @@ function stepDiarrhoea() {
   `)}
   <div class="card">
     <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:6px">Look and feel</div>
-    ${seg('diarrhoea.condition', 'General condition', [
-      { val: 'lethargic', label: 'Lethargic or unconscious', tone: 'bad' },
-      { val: 'restless', label: 'Restless, irritable', tone: 'warn' },
-      { val: 'normal', label: 'Alert', tone: 'good' },
-    ], { mt: 0 })}
+    ${infant
+      ? `${S.severe.movement && S.severe.movement !== 'normal' ? '<p class="help small" style="margin:0 0 8px">Movement only when stimulated or no movement — counted as a severe sign.</p>' : ''}
+         ${seg('diarrhoea.condition', 'General condition', [
+           { val: 'restless', label: 'Restless, irritable', tone: 'warn' },
+           { val: 'normal', label: 'Alert', tone: 'good' },
+         ], { mt: 0 })}`
+      : seg('diarrhoea.condition', 'General condition', [
+          { val: 'lethargic', label: 'Lethargic or unconscious', tone: 'bad' },
+          { val: 'restless', label: 'Restless, irritable', tone: 'warn' },
+          { val: 'normal', label: 'Alert', tone: 'good' },
+        ], { mt: 0 })}
     ${toggle('diarrhoea.sunkenEyes', 'Sunken eyes')}
     ${infant ? '' : seg('diarrhoea.drinking', 'Offer fluid — the child is', [
       { val: 'notAble', label: 'Not able to drink', tone: 'bad' },
@@ -499,7 +507,10 @@ function compute() {
       tempC: S.patient.tempC,
       severe: { ...S.severe, movementOnlyWhenStimulated: S.severe.movement === 'stimulated', noMovement: S.severe.movement === 'none' },
       jaundice: S.jaundice,
-      diarrhoea: S.diarrhoea,
+      diarrhoea: {
+        ...S.diarrhoea,
+        condition: S.severe.movement && S.severe.movement !== 'normal' ? 'lethargic' : S.diarrhoea.condition,
+      },
       hiv: S.hiv,
       feeding: S.feeding,
     };
@@ -718,6 +729,7 @@ function render() {
     };
     html = map[S.step] ? map[S.step]() : '';
 
+    if (S.step === 'fever' && S.fever.present && !S.fever.malariaRisk) nextDisabled = true;
     if (S.step === 'nutrition') {
       const n = S.nutrition;
       nextDisabled = !(n.oedemaBothFeet || typeof n.muacMm === 'number' || typeof n.wfhZ === 'number');
