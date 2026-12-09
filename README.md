@@ -30,6 +30,10 @@ npm run verify             # tests + 540 generated invariant cases
   ORS Plan A/B/C volumes, vitamin A, iron, RUTF packets, artemether-lumefantrine,
   rectal artesunate, IM ampicillin/gentamicin (child and infant tables), diazepam,
   cotrimoxazole, nevirapine/zidovudine.
+- **Management written as the chart writes it**: the treatment column's numbered
+  instructions, its conditional lines ("If the child also has another severe
+  classification…", "If chest indrawing in an HIV-exposed child…") and its footnotes under
+  each block — not a paraphrase.
 - **Follow-up interval** is the earliest one among the classifications, with the
   "return immediately" list for the route.
 - **Reference tab** with fast-breathing cut-offs, danger signs, dehydration rules,

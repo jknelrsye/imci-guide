@@ -292,6 +292,11 @@ footer {
   color: #12324f;
 }
 .dose b { color: #08243d; }
+
+.footnotes { margin-top: 12px; padding-top: 10px; border-top: 1px dotted var(--line); }
+.footnotes p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
+.footnotes p:last-child { margin-bottom: 0; }
+.footnotes p::before { content: "† "; color: var(--brand); font-weight: 700; }
 .dose span { display: block; }
 
 .pill {

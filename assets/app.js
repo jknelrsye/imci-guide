@@ -557,6 +557,7 @@ function resultHTML(r) {
         <div class="grp">${esc(c.group)}</div>
         <h3>${esc(c.label)}</h3>
         ${c.actions.length ? `<ol>${c.actions.map((a) => `<li>${esc(a.text)}${doseHTML(a.dose)}</li>`).join('')}</ol>` : '<p class="help small" style="margin:6px 0 0">No specific treatment.</p>'}
+        ${c.notes && c.notes.length ? `<div class="footnotes">${c.notes.map((n) => `<p>${esc(n)}</p>`).join('')}</div>` : ''}
       </div>`)
     .join('');
 

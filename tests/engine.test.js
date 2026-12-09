@@ -102,9 +102,10 @@ test('p.4 wheeze persisting after bronchodilator → PNEUMONIA', () => {
   assert.ok(has(r, 'pneumonia'));
 });
 
-test('p.4 cough 14 days → refer for TB/asthma assessment', () => {
+test('p.4 cough 14 days → refer for possible TB or asthma assessment', () => {
   const r = classifySickChild(child({ cough: { present: true, days: 15, breaths: 26 } }));
-  assert.ok(has(r, 'tb-asthma'));
+  const c = r.classifications.find((x) => x.id === 'cough-cold');
+  assert.ok(c.actions.some((a) => /possible TB or asthma assessment/.test(a.text)));
 });
 
 /* ------------------------------------------------------------------ */
