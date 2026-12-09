@@ -363,9 +363,11 @@ function stepEar() {
 function stepNutrition() {
   const n = S.nutrition;
   const m = S.patient.ageMonths;
-  const sam = !!n.oedemaBothFeet || (typeof n.muacMm === 'number' && n.muacMm < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
-  const mam = !sam && ((typeof n.muacMm === 'number' && n.muacMm >= 115 && n.muacMm < 125) || (typeof n.wfhZ === 'number' && n.wfhZ >= -3 && n.wfhZ < -2));
-  const measured = n.oedemaBothFeet || typeof n.muacMm === 'number' || typeof n.wfhZ === 'number';
+  const muacValid = m >= 6;
+  const muac = muacValid && typeof n.muacMm === 'number' ? n.muacMm : null;
+  const sam = !!n.oedemaBothFeet || (muac !== null && muac < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
+  const mam = !sam && ((muac !== null && muac >= 115 && muac < 125) || (typeof n.wfhZ === 'number' && n.wfhZ >= -3 && n.wfhZ < -2));
+  const measured = n.oedemaBothFeet || muac !== null || typeof n.wfhZ === 'number';
   const label = sam ? 'Severe acute malnutrition' : mam ? 'Moderate acute malnutrition' : measured ? 'No acute malnutrition' : 'Not measured yet';
   const tone = sam ? 'pink' : mam ? 'yellow' : measured ? 'green' : 'yellow';
 
@@ -374,10 +376,12 @@ function stepNutrition() {
     <h2 class="q">Check for acute malnutrition</h2>
     <p class="help">Look for oedema of both feet, then measure.</p>
     ${toggle('nutrition.oedemaBothFeet', 'Oedema of both feet')}
-    ${num('nutrition.muacMm', 'MUAC (6 months or older)', { unit: 'mm', min: 60, max: 200, ph: 'e.g. 135', mt: 10 })}
-    <div class="chips">
-      ${[110, 118, 125, 135].map((x) => `<button class="chip" data-act="set" data-path="nutrition.muacMm" data-val="${x}">${x} mm</button>`).join('')}
-    </div>
+    ${muacValid
+      ? `${num('nutrition.muacMm', 'MUAC', { unit: 'mm', min: 60, max: 200, ph: 'e.g. 135', mt: 10 })}
+         <div class="chips">
+           ${[110, 118, 125, 135].map((x) => `<button class="chip" data-act="set" data-path="nutrition.muacMm" data-val="${x}">${x} mm</button>`).join('')}
+         </div>`
+      : `<p class="help small" style="margin-top:10px">Under 6 months MUAC is not validated — use the weight-for-length z-score (or oedema) here.</p>`}
     ${num('nutrition.wfhZ', 'Weight-for-height / length z-score (optional)', { unit: 'z', step: 0.1, ph: 'e.g. -2.5', mt: 14 })}
   </div>
   ${sam ? `
@@ -547,6 +551,7 @@ const DOSE_LABELS = {
   age: 'Age band', rowAge: 'Dose band (age)', childAge: "Child's age", kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', tablet: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
   tab250: 'Tablet 250 mg', dose: 'Dose', note: 'Note', volume: 'Volume', amp: 'Ampicillin', gent: 'Gentamicin',
   form: 'Form', amount: 'Amount', freq: 'Frequency', target: 'Target dose', perKg: 'Per kg', warning: 'Check',
+  altSyrup: 'Same dose, 125 mg/5 ml', allergy: 'Allergy',
   gentNote: 'Gentamicin basis', packets: 'RUTF per day', week: 'Packets per week', al: 'Artemether-lumefantrine',
   ors: 'ORS', conc: 'Syrup concentration', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
 };
@@ -875,7 +880,9 @@ function render() {
     if (S.step === 'fever' && S.fever.present && !S.fever.malariaRisk) nextDisabled = true;
     if (S.step === 'nutrition') {
       const n = S.nutrition;
-      nextDisabled = !(n.oedemaBothFeet || typeof n.muacMm === 'number' || typeof n.wfhZ === 'number');
+      const mNow = S.route === 'infant' ? S.patient.ageDays / 30.44 : S.patient.ageMonths;
+      const ok = n.oedemaBothFeet || typeof n.wfhZ === 'number' || (mNow >= 6 && typeof n.muacMm === 'number');
+      nextDisabled = !ok;
     }
     if (S.step === 'patient') {
       const ok = S.route === 'infant' ? S.patient.ageDays != null : S.patient.ageMonths >= 2 && S.patient.ageMonths <= 59;

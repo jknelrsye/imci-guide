@@ -93,10 +93,12 @@ export const doses = {
         tail.warning = `The weight puts this child in the ${r.rowAge} row while the age band is ${ageText(m)}; the weight-based dose is shown. Confirm the weight if this is unexpected.`;
       }
     }
+    const halfStrength = `${Math.round(parseFloat(r.syrup) * 2 * 10) / 10} ml of 125 mg/5 ml`;
+    const allergy = 'Penicillin allergy: do not give amoxicillin — use the national second-line antibiotic and refer.';
     if (syrupFirst) {
-      return { ...head, syrup: r.syrup, conc: '250 mg/5 ml', ...tail, tablet: `${r.tabs} — only if syrup is not available` };
+      return { ...head, syrup: r.syrup, conc: '250 mg/5 ml', altSyrup: halfStrength, ...tail, tablet: `${r.tabs} — only if syrup is not available`, allergy };
     }
-    return { ...head, tabs: r.tabs, syrup: r.syrup, conc: '250 mg/5 ml', ...tail };
+    return { ...head, tabs: r.tabs, syrup: r.syrup, conc: '250 mg/5 ml', altSyrup: halfStrength, ...tail, allergy };
   },
 
   /** Oral amoxicillin for the young infant, twice daily for 5 days (p.28). */
@@ -209,10 +211,11 @@ export const doses = {
   },
   /** IM ampicillin + gentamicin for the referred child (p.17). */
   imAmpGentChild(m) {
-    if (m < 4) return { age: '2 up to 4 months (4 – <6 kg)', amp: '1 ml', gent: '0.5 – 1.0 ml' };
-    if (m < 12) return { age: '4 up to 12 months (6 – <10 kg)', amp: '2 ml', gent: '1.1 – 1.8 ml' };
-    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', amp: '3 ml', gent: '1.9 – 2.7 ml' };
-    return { age: '3 years up to 5 years (14 – 19 kg)', amp: '5 ml', gent: '2.8 – 3.5 ml' };
+    const note = 'Ampicillin 200 mg/ml (500 mg vial in 2.5 ml); gentamicin 40 mg/ml (adult ampoule). Check the vial before drawing up.';
+    if (m < 4) return { age: '2 up to 4 months (4 – <6 kg)', amp: '1 ml', gent: '0.5 – 1.0 ml', note };
+    if (m < 12) return { age: '4 up to 12 months (6 – <10 kg)', amp: '2 ml', gent: '1.1 – 1.8 ml', note };
+    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', amp: '3 ml', gent: '1.9 – 2.7 ml', note };
+    return { age: '3 years up to 5 years (14 – 19 kg)', amp: '5 ml', gent: '2.8 – 3.5 ml', note };
   },
   /** IM ampicillin + gentamicin for the young infant (p.27). */
   imAmpGentInfant(kg, ageDays) {
@@ -232,6 +235,7 @@ export const doses = {
       amp: `${r[2]} ml`,
       gent: `${gent} ml`,
       gentNote: ageDays != null && ageDays < 7 ? '5 mg/kg (age < 7 days)' : '7.5 mg/kg (age ≥ 7 days)',
+      note: 'Ampicillin 200 mg/ml (500 mg vial in 2.5 ml); gentamicin 10 mg/ml PAEDIATRIC ampoule. The adult 40 mg/ml vial would be a fourfold overdose here.',
     };
   },
   /** Diazepam per rectum to stop convulsions (p.17). */
@@ -336,7 +340,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('severe-pneumonia', 'SEVERE PNEUMONIA OR VERY SEVERE DISEASE', 'pink', 'cough or difficult breathing', [
-          { id: 'abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg), then refer urgently', dose: { ...doses.imAmpGentChild(m), note: 'Volumes assume ampicillin 200 mg/ml and gentamicin 40 mg/ml — check your vial strengths.' } },
+          { id: 'abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg), then refer urgently', dose: doses.imAmpGentChild(m) },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ], [
           'If referral is not possible, manage the child as described in the pneumonia section of the national referral guidelines or as in the WHO Pocket Book for hospital care for children.',
@@ -477,7 +481,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('very-severe-febrile', 'VERY SEVERE FEBRILE DISEASE', 'pink', 'fever', [
-          { id: 'artesunate', text: 'Give the first dose of artesunate (rectal suppository or IM) or quinine for severe malaria, then refer urgently', when: risk !== 'none', dose: doses.artesunateSupp(m) },
+          { id: 'artesunate', text: 'Give the first dose of artesunate (rectal suppository or IM) or quinine for severe malaria, then refer urgently', when: risk === 'high' || test === 'positive' || (test === 'notDone' && risk !== 'none'), dose: doses.artesunateSupp(m) },
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
           { id: 'sugar', text: 'Treat the child to prevent low blood sugar' },
           paracetamolClinic,
@@ -625,7 +629,8 @@ export function classifySickChild(p) {
   /* ---- Acute malnutrition (last: needs other severe classifications) */
   const n = p.nutrition || {};
   const z = typeof n.wfhZ === 'number' ? n.wfhZ : null;
-  const muac = typeof n.muacMm === 'number' ? n.muacMm : null;
+  // MUAC cut-offs are validated for 6–59 months only.
+  const muac = typeof n.muacMm === 'number' && m >= 6 ? n.muacMm : null;
   const sam = !!n.oedemaBothFeet || (z !== null && z < -3) || (muac !== null && muac < 115);
   const mam = !sam && ((z !== null && z >= -3 && z < -2) || (muac !== null && muac >= 115 && muac < 125));
 
@@ -743,7 +748,7 @@ export function classifyYoungInfant(p) {
     urgent = true;
     out.push(
       cls('very-severe-disease-infant', 'VERY SEVERE DISEASE', 'pink', 'very severe disease', [
-        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: { ...doses.imAmpGentInfant(kg, p.ageDays), note: 'Volumes assume ampicillin 200 mg/ml and gentamicin 40 mg/ml — check your vial strengths.' } },
+        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: doses.imAmpGentInfant(kg, p.ageDays) },
         { id: 'sugar', text: 'Treat to prevent low blood sugar' },
         { id: 'refer', text: 'Refer URGENTLY to hospital' },
         { id: 'warm', text: 'Advise mother how to keep the infant warm on the way to the hospital' },

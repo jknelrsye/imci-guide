@@ -724,3 +724,43 @@ test('p.6 a referred child gets one clinic dose of paracetamol, not a home cours
   assert.ok(p);
   assert.ok(!/every 6 hours/.test(p.text));
 });
+
+/* ------------------------------------------------------------------ */
+/* Prescriber-safety regressions                                        */
+/* ------------------------------------------------------------------ */
+
+test('p.17 infant gentamicin states the 10 mg/ml paediatric strength, not 40', () => {
+  const d = doses.imAmpGentInfant(3.2, 21);
+  assert.match(d.note, /10 mg\/ml/);
+  assert.match(d.note, /fourfold/);
+  // 2.4 ml at 10 mg/ml is 24 mg = 7.5 mg/kg; at 40 mg/ml it would be 30 mg/kg
+  assert.equal(Math.round((parseFloat(d.gent) * 10) / 3.2), 8);
+});
+
+test('p.17 child gentamicin states the 40 mg/ml adult strength', () => {
+  assert.match(doses.imAmpGentChild(15).note, /40 mg\/ml/);
+});
+
+test('p.6 artesunate is withheld when malaria risk is low and the test is negative', () => {
+  const r = classifySickChild(child({ ageMonths: 9, weightKg: 8, fever: { present: true, malariaRisk: 'low', test: 'negative', stiffNeck: true } }));
+  const c = r.classifications.find((x) => x.id === 'very-severe-febrile');
+  assert.ok(!c.actions.some((a) => a.id === 'artesunate'));
+  assert.ok(c.actions.some((a) => a.id === 'abx'));
+});
+
+test('p.6 artesunate is given when the test is positive', () => {
+  const r = classifySickChild(child({ ageMonths: 9, weightKg: 8, fever: { present: true, malariaRisk: 'high', test: 'positive', stiffNeck: true } }));
+  assert.ok(r.classifications.find((x) => x.id === 'very-severe-febrile').actions.some((a) => a.id === 'artesunate'));
+});
+
+test('p.8 MUAC is not used to classify a child under 6 months', () => {
+  const r = classifySickChild(child({ ageMonths: 2, weightKg: 4.2, nutrition: { muacMm: 108 } }));
+  assert.ok(!r.classifications.some((c) => c.id.includes('malnutrition') || c.id.startsWith('no-am') || c.id === 'moderate-am'));
+});
+
+test('p.12 amoxicillin gives both syrup strengths and the penicillin-allergy rule', () => {
+  const d = doses.amoxicillinChild(6, 7.5);
+  assert.equal(d.conc, '250 mg/5 ml');
+  assert.match(d.altSyrup, /10 ml of 125 mg\/5 ml/);
+  assert.match(d.allergy, /Penicillin allergy/);
+});
