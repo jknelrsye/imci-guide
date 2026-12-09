@@ -17,18 +17,16 @@ const S = {
   anaemia: { pallor: 'none' },
   hiv: { motherStatus: 'unknown' },
   immunisation: [],
-  safety: {},
   severe: {},
   jaundice: { present: false },
   feeding: {},
 };
 
-const CHILD_STEPS = ['patient', 'safety', 'danger', 'cough', 'diarrhoea', 'fever', 'ear', 'nutrition', 'anaemia', 'hiv', 'immunisation', 'result'];
-const INFANT_STEPS = ['patient', 'safety', 'severe', 'jaundice', 'diarrhoea', 'hiv', 'feeding', 'immunisation', 'result'];
+const CHILD_STEPS = ['patient', 'danger', 'cough', 'diarrhoea', 'fever', 'ear', 'nutrition', 'anaemia', 'hiv', 'immunisation', 'result'];
+const INFANT_STEPS = ['patient', 'severe', 'jaundice', 'diarrhoea', 'hiv', 'feeding', 'immunisation', 'result'];
 
 const TITLES = {
   patient: 'Patient',
-  safety: 'Safety checks',
   danger: 'General danger signs',
   cough: 'Cough or difficult breathing',
   diarrhoea: 'Diarrhoea',
@@ -194,20 +192,6 @@ function stepPatient() {
     ${num('patient.tempC', 'Temperature (optional)', { unit: '°C', step: 0.1, ph: 'e.g. 38.2', mt: 14 })}
     <p class="help small" style="margin-top:12px">Axillary. Fever is 37.5 °C or above; low body temperature is below 35.5 °C.</p>
     ${weightWarning()}
-  </div>`;
-}
-
-function stepSafety() {
-  const infant = S.route === 'infant';
-  return `
-  <div class="card">
-    <h2 class="q">Safety checks</h2>
-    <p class="help">Outside the IMCI chart, but they change what the plan may say. Leave them off if unknown.</p>
-    ${toggle('safety.penicillinAllergy', 'Known penicillin allergy', 'Amoxicillin and ampicillin will be withheld')}
-    ${infant ? toggle('safety.preterm', 'Preterm (under 37 weeks) or birth weight under 2.5 kg') : ''}
-    ${toggle('safety.antipyreticGiven', 'Paracetamol already given in the last 4 hours')}
-    ${toggle('safety.vitAWithinMonth', 'Vitamin A given in the past month')}
-    ${toggle('safety.mebendazoleWithin6mo', 'Mebendazole given in the past 6 months')}
   </div>`;
 }
 
@@ -381,9 +365,9 @@ function stepNutrition() {
   const m = S.patient.ageMonths;
   const muacValid = m >= 6;
   const muac = muacValid && typeof n.muacMm === 'number' ? n.muacMm : null;
-  const sam = !!n.oedemaBothFeet || !!n.severeWasting || (muac !== null && muac < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
+  const sam = !!n.oedemaBothFeet || (muac !== null && muac < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
   const mam = !sam && ((muac !== null && muac >= 115 && muac < 125) || (typeof n.wfhZ === 'number' && n.wfhZ >= -3 && n.wfhZ < -2));
-  const measured = n.oedemaBothFeet || n.severeWasting || muac !== null || typeof n.wfhZ === 'number';
+  const measured = n.oedemaBothFeet || muac !== null || typeof n.wfhZ === 'number';
   const label = sam ? 'Severe acute malnutrition' : mam ? 'Moderate acute malnutrition' : measured ? 'No acute malnutrition' : 'Not measured yet';
   const tone = sam ? 'pink' : mam ? 'yellow' : measured ? 'green' : 'yellow';
 
@@ -392,13 +376,12 @@ function stepNutrition() {
     <h2 class="q">Check for acute malnutrition</h2>
     <p class="help">Look for oedema of both feet, then measure.</p>
     ${toggle('nutrition.oedemaBothFeet', 'Oedema of both feet')}
-    ${toggle('nutrition.severeWasting', 'Visible severe wasting', 'Very thin, ribs and shoulder bones showing, no fat on the buttocks')}
     ${muacValid
       ? `${num('nutrition.muacMm', 'MUAC', { unit: 'mm', min: 60, max: 200, ph: 'e.g. 135', mt: 10 })}
          <div class="chips">
            ${[110, 118, 125, 135].map((x) => `<button class="chip" data-act="set" data-path="nutrition.muacMm" data-val="${x}">${x} mm</button>`).join('')}
          </div>`
-      : `<p class="help small" style="margin-top:10px">Under 6 months MUAC is not validated. Judge by oedema, visible severe wasting, and the weight-for-age on the child's card; if in doubt, refer.</p>`}
+      : `<p class="help small" style="margin-top:10px">MUAC is measured in children 6 months or older. Under 6 months use oedema or the weight-for-length z-score from the growth chart; if in doubt, refer.</p>`}
     ${num('nutrition.wfhZ', 'Weight-for-height / length z-score (optional)', { unit: 'z', step: 0.1, ph: 'e.g. -2.5', mt: 14 })}
   </div>
   ${sam ? `
@@ -546,7 +529,6 @@ function compute() {
       },
       hiv: S.hiv,
       feeding: S.feeding,
-      history: S.safety,
     };
     return classifyYoungInfant(p);
   }
@@ -562,7 +544,6 @@ function compute() {
     nutrition: S.nutrition,
     anaemia: S.anaemia,
     hiv: S.hiv,
-    history: S.safety,
   });
 }
 
@@ -570,8 +551,6 @@ const DOSE_LABELS = {
   age: 'Age band', rowAge: 'Dose band (age)', childAge: "Child's age", kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', tablet: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
   tab250: 'Tablet 250 mg', dose: 'Dose', note: 'Note', volume: 'Volume', amp: 'Ampicillin', gent: 'Gentamicin',
   form: 'Form', amount: 'Amount', freq: 'Frequency', target: 'Target dose', perKg: 'Per kg', warning: 'Check',
-  hold: 'Held', given: 'Already given', preterm: 'Preterm / low birth weight',
-  altSyrup: 'Same dose, 125 mg/5 ml', allergy: 'Allergy',
   gentNote: 'Gentamicin basis', packets: 'RUTF per day', week: 'Packets per week', al: 'Artemether-lumefantrine',
   ors: 'ORS', conc: 'Syrup concentration', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
 };
@@ -698,15 +677,6 @@ function findingsRows() {
     rows.push(['Feeding', fb.length ? fb.join('; ') : 'breastfeeding well']);
     rows.push(['HIV', S.hiv.motherStatus === 'unknown' ? 'not tested / unknown' : `mother ${S.hiv.motherStatus}`]);
   }
-
-  const sf = Object.entries(S.safety || {}).filter(([, v]) => v === true).map(([k]) => ({
-    penicillinAllergy: 'penicillin allergy',
-    preterm: 'preterm / birth weight under 2.5 kg',
-    antipyreticGiven: 'paracetamol in the last 4 hours',
-    vitAWithinMonth: 'vitamin A in the past month',
-    mebendazoleWithin6mo: 'mebendazole in the past 6 months',
-  }[k]));
-  if (sf.length) rows.push(['Safety flags', sf.join('; ')]);
 
   if (S.immunisation.length) rows.push(['Given today', S.immunisation.join(', ')]);
   return rows;
@@ -930,7 +900,6 @@ function render() {
       severe: stepSevere,
       jaundice: stepJaundice,
       feeding: stepFeeding,
-      safety: stepSafety,
     };
     html = map[S.step] ? map[S.step]() : '';
 
@@ -938,7 +907,7 @@ function render() {
     if (S.step === 'nutrition') {
       const n = S.nutrition;
       const mNow = S.route === 'infant' ? S.patient.ageDays / 30.44 : S.patient.ageMonths;
-      const ok = n.oedemaBothFeet || n.severeWasting || typeof n.wfhZ === 'number' || (mNow >= 6 && typeof n.muacMm === 'number');
+      const ok = n.oedemaBothFeet || typeof n.wfhZ === 'number' || (mNow >= 6 && typeof n.muacMm === 'number');
       nextDisabled = !ok;
     }
     if (S.step === 'patient') {
@@ -986,7 +955,7 @@ function reset() {
     patient: { ageMonths: null, ageDays: null, weightKg: null, tempC: null },
     danger: {}, cough: { present: false }, diarrhoea: { present: false }, fever: { present: false },
     ear: { present: false }, nutrition: {}, anaemia: { pallor: 'none' }, hiv: { motherStatus: 'unknown' },
-    immunisation: [], safety: {}, severe: {}, jaundice: { present: false }, feeding: {},
+    immunisation: [], severe: {}, jaundice: { present: false }, feeding: {},
   });
   go('start');
 }

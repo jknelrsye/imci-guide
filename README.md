@@ -63,48 +63,27 @@ npm run verify             # tests + 540 generated invariant cases
 address such as `http://192.168.1.15:8099` does **not**, so open the app over HTTPS (tunnel
 or hosting) if you want the phone to keep it offline after the tab is closed.
 
-## Designed for the barangay, not the ward
+## Scope: the chart, and only the chart
 
 IMCI exists so a nurse or midwife can manage the common childhood illnesses near home. The app
-keeps that contract:
+implements that booklet and nothing else.
 
-- **Only the inputs the chart asks for** — age, weight, temperature, the signs in the chart. No
-  z-score, no length board, no pulse oximeter, no laboratory except the malaria RDT the RHU
-  already uses.
-- **Nothing blocks the worker.** Under 6 months, where MUAC is not valid, malnutrition is judged
-  on oedema, visible severe wasting and the weight on the child's card — and the card says to
-  refer if in doubt, rather than demanding a measurement the health station does not have.
+- **Only the inputs the chart asks for** — age, weight, temperature, the signs in the chart, the
+  malaria RDT. No z-score calculator, no length board, no pulse oximeter, no laboratory.
+- **The chart's own signs only.** Malnutrition is judged on oedema, weight-for-height/length
+  z-score, and MUAC at 6 months or older — the three the booklet prints. Signs from other
+  guidelines (for example visible severe wasting) are not added.
+- **No drug history, no allergy field, no gestational age.** The chart does not ask for them;
+  where the booklet prints a condition ("do not give vitamin A if a dose was given in the past
+  month") it appears as an instruction on the card for the worker to apply.
+- **Nothing blocks the worker.** A missing measurement limits the classification; it never
+  presents an invented alternative.
 - **Three lines first.** The result opens with *Do now* — at most three actions with the volume
   to draw up — and keeps the full plan, footnotes and findings one scroll below.
-- **The safety checks are optional and default off**, so an ordinary case is not slowed down.
 
-## Safety checks (beyond the chart)
-
-Before the assessment the app asks four things the chart assumes but cannot know:
-
-- **Known penicillin allergy** — amoxicillin is withheld and the card says to use the national
-  second-line; ampicillin is flagged as a penicillin in the IM blocks.
-- **Paracetamol in the last 4 hours** — the clinic dose is not repeated.
-- **Vitamin A in the past month / mebendazole in the past 6 months** — the dose is held.
-- **Preterm or birth weight under 2.5 kg** (infant route) — the neonatal gentamicin interval is
-  added to the dose card.
-
-These flags are printed in the findings so they travel into the copied note.
-
-## Before clinical use
-
-1. **Prospective validation.** Run 50 consecutive children alongside a senior clinician, keep a
-   discrepancy log, and review every disagreement against the booklet. Ten cases per reviewer is
-   not enough; the failure modes are in the tails (small infants, odd weights, comorbidity).
-2. **Pharmacy reconciliation.** Check each dose against the ampoules and syrups actually on the
-   shelf. The gentamicin trap (10 mg/ml paediatric vs 40 mg/ml adult, a fourfold difference
-   between the booklet's own child and infant tables) is exactly what this catches.
-3. **Local adaptation.** Fill the blanks the chart leaves — first-line antimalarial, cholera
-   antibiotic, second-line for pneumonia and dysentery, national SAM protocol — and name them in
-   the app.
-4. **Governance.** A named clinical owner, a version that is visible on every screen, a change log
-   with sign-off, and a training session for the users. The app is decision support for staff
-   trained in IMCI; it is not a triage system that can be handed to an untrained user.
+Input checks that cannot change the plan (an implausible weight for the age, or a weight that
+places the child in another age's dose band) are shown as *Check* lines. They question the
+number, never the chart.
 
 ## Dosing rules
 

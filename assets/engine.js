@@ -82,23 +82,15 @@ export const doses = {
     const tail = { amount: `${mg} mg per dose` };
 
     if (typeof kg === 'number') {
-      const perKg = mg / kg;
-      tail.perKg = `${Math.round(perKg)} mg/kg/dose`;
-      if (perKg > 50) {
-        const targetDoseMg = Math.round((kg * 40) / 5) * 5;
-        const targetMl = Math.round((targetDoseMg / 50) * 10) / 10;
-        tail.note = `The chart's ${mg} mg is above the 40 mg/kg/dose target at this weight (${Math.round(perKg)} mg/kg/dose). If syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily is the weight-based dose.`;
-      }
+      tail.perKg = `${Math.round(mg / kg)} mg/kg/dose`;
       if (!inAgeBand) {
         tail.warning = `The weight puts this child in the ${r.rowAge} row while the age band is ${ageText(m)}; the weight-based dose is shown. Confirm the weight if this is unexpected.`;
       }
     }
-    const halfStrength = `${Math.round(parseFloat(r.syrup) * 2 * 10) / 10} ml of 125 mg/5 ml`;
-    const allergy = 'Penicillin allergy: do not give amoxicillin — use the national second-line antibiotic and refer.';
     if (syrupFirst) {
-      return { ...head, syrup: r.syrup, conc: '250 mg/5 ml', altSyrup: halfStrength, ...tail, tablet: `${r.tabs} — only if syrup is not available`, allergy };
+      return { ...head, syrup: r.syrup, conc: '250 mg/5 ml', ...tail, tablet: `${r.tabs} — only if syrup is not available` };
     }
-    return { ...head, tabs: r.tabs, syrup: r.syrup, conc: '250 mg/5 ml', altSyrup: halfStrength, ...tail, allergy };
+    return { ...head, tabs: r.tabs, syrup: r.syrup, conc: '250 mg/5 ml', ...tail };
   },
 
   /** Oral amoxicillin for the young infant, twice daily for 5 days (p.28). */
@@ -708,7 +700,7 @@ export function classifySickChild(p) {
   const z = typeof n.wfhZ === 'number' ? n.wfhZ : null;
   // MUAC cut-offs are validated for 6–59 months only.
   const muac = typeof n.muacMm === 'number' && m >= 6 ? n.muacMm : null;
-  const sam = !!n.oedemaBothFeet || !!n.severeWasting || (z !== null && z < -3) || (muac !== null && muac < 115);
+  const sam = !!n.oedemaBothFeet || (z !== null && z < -3) || (muac !== null && muac < 115);
   const mam = !sam && ((z !== null && z >= -3 && z < -2) || (muac !== null && muac >= 115 && muac < 125));
 
   if (sam) {
@@ -785,8 +777,6 @@ export function classifySickChild(p) {
       );
     }
   }
-
-  applyHistory(out, p.history, false);
 
   /* ---- Drop actions whose condition is not met ------------------------ */
   for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
@@ -971,8 +961,6 @@ export function classifyYoungInfant(p) {
     }
   }
 
-  applyHistory(out, p.history, true);
-
   for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
 
   const days = followUpDays(out, m);
@@ -1055,41 +1043,6 @@ export function classifyHiv(h, ageMonths, isInfant, weightKg, ageDays) {
     ]);
   }
   return null;
-}
-
-/**
- * Safety flags that sit outside the IMCI chart but change what may be given:
- * penicillin allergy, a paracetamol dose already taken, vitamin A or
- * mebendazole already given, prematurity.
- */
-function applyHistory(out, h, isInfant) {
-  if (!h) return;
-  for (const c of out) {
-    for (const a of c.actions) {
-      if (h.penicillinAllergy && (a.id === 'amox' || a.id === 'amox-sam')) {
-        a.text = 'Do NOT give amoxicillin — known penicillin allergy. Give the national second-line antibiotic and refer if severe';
-        a.dose = { hold: 'Penicillin allergy: amoxicillin withheld. Use the national second-line for pneumonia and ear infection.' };
-      }
-      if (h.penicillinAllergy && a.dose && a.dose.amox) {
-        a.text = 'Do NOT give amoxicillin — known penicillin allergy. Give the national second-line antibiotic and refer if severe';
-        a.dose = { hold: 'Penicillin allergy: amoxicillin withheld.' };
-      }
-      if (h.penicillinAllergy && a.dose && a.dose.amp) {
-        a.dose = { ...a.dose, note: 'Ampicillin is a penicillin: for this child use the national alternative (for example ceftriaxone) and refer.' };
-      }
-      if (h.antipyreticGiven && (a.id === 'para-now' || a.id === 'para-clinic')) {
-        a.dose = { ...a.dose, given: 'A paracetamol dose was already given — do not repeat within 4 hours of it.' };
-      }
-      if (h.vitAWithinMonth && a.id === 'vitA') a.dose = { hold: 'Not given — a vitamin A dose was given in the past month.' };
-      if (h.mebendazoleWithin6mo && a.id === 'meb') a.dose = { hold: 'Not given — a mebendazole dose was given in the past 6 months.' };
-      if (isInfant && h.preterm && a.dose && a.dose.gent) {
-        a.dose = {
-          ...a.dose,
-          preterm: 'Preterm or under 2.5 kg: use the national neonatal schedule — usually 24-hourly (or 36-hourly if very preterm) and monitor levels where available.',
-        };
-      }
-    }
-  }
 }
 
 function primaryOf(list) {

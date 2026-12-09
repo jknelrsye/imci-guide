@@ -649,15 +649,6 @@ test('p.14 vitamin A is not quoted from the 6-month table for a younger infant',
   assert.match(d.note, /Under 6 months/);
 });
 
-test('p.12 the amoxicillin block flags a fixed dose that is high for the weight', () => {
-  const d = doses.amoxicillinChild(2, 4.5);
-  assert.equal(d.perKg, '56 mg/kg/dose');
-  assert.match(d.note, /40 mg\/kg\/dose/);
-  // 4.5 kg x 40 mg/kg/dose = 180 mg = 3.6 ml of the 250 mg/5 ml syrup.
-  assert.match(d.note, /3\.6 ml \(180 mg\) twice daily/);
-  assert.match(d.syrup, /^5 ml/);
-});
-
 test('p.12 a weight that contradicts the age band is called out, not silently dosed', () => {
   // 6-month-old recorded at 13.2 kg falls in the 12 months–3 years row.
   const d = doses.amoxicillinChild(6, 13.2);
@@ -771,13 +762,6 @@ test('p.8 MUAC is not used to classify a child under 6 months', () => {
   assert.ok(!r.classifications.some((c) => c.id.includes('malnutrition') || c.id.startsWith('no-am') || c.id === 'moderate-am'));
 });
 
-test('p.12 amoxicillin gives both syrup strengths and the penicillin-allergy rule', () => {
-  const d = doses.amoxicillinChild(6, 7.5);
-  assert.equal(d.conc, '250 mg/5 ml');
-  assert.match(d.altSyrup, /10 ml of 125 mg\/5 ml/);
-  assert.match(d.allergy, /Penicillin allergy/);
-});
-
 /* ------------------------------------------------------------------ */
 /* Prescriber-safety: outside the chart tables, no row is reused        */
 /* ------------------------------------------------------------------ */
@@ -836,39 +820,12 @@ const pneu = (history) => classifySickChild(child({
   history,
 }));
 
-test('penicillin allergy withholds amoxicillin and says what to do', () => {
-  const r = pneu({ penicillinAllergy: true });
-  const a = r.classifications.find((c) => c.id === 'pneumonia').actions.find((x) => x.id === 'amox');
-  assert.match(a.text, /Do NOT give amoxicillin/);
-  assert.match(a.dose.hold, /second-line/);
-});
 
-test('penicillin allergy also flags the ampicillin in the IM block', () => {
-  const r = classifySickChild(child({ ageMonths: 12, weightKg: 9.5, cough: { present: true, days: 2, breaths: 40, stridor: true }, history: { penicillinAllergy: true } }));
-  const a = r.classifications.find((c) => c.id === 'severe-pneumonia').actions.find((x) => x.id === 'abx');
-  assert.match(a.dose.note, /Ampicillin is a penicillin/);
-});
-
-test('a paracetamol dose already given is not repeated inside 4 hours', () => {
-  const r = classifySickChild(child({ fever: { present: true, malariaRisk: 'none' }, history: { antipyreticGiven: true } }));
-  const a = r.classifications.find((c) => c.id === 'fever').actions.find((x) => x.id === 'para-now');
-  assert.match(a.dose.given, /do not repeat within 4 hours/);
-});
-
-test('vitamin A and mebendazole given recently are held, not re-dosed', () => {
-  const r = classifySickChild(child({
-    fever: { present: true, measlesNow: true },
-    anaemia: { pallor: 'some' },
-    history: { vitAWithinMonth: true, mebendazoleWithin6mo: true },
-  }));
-  const va = r.classifications.flatMap((c) => c.actions).find((a) => a.id === 'vitA');
-  const meb = r.classifications.flatMap((c) => c.actions).find((a) => a.id === 'meb');
-  assert.match(va.dose.hold, /past month/);
-  assert.match(meb.dose.hold, /past 6 months/);
-});
-
-test('prematurity adds the neonatal gentamicin interval', () => {
-  const r = classifyYoungInfant(infant({ weightKg: 2.2, ageDays: 5, severe: { notFeedingWell: true }, history: { preterm: true } }));
-  const a = r.classifications.find((c) => c.id === 'very-severe-disease-infant').actions.find((x) => x.id === 'im-abx');
-  assert.match(a.dose.preterm, /24-hourly/);
+test('scope: the dose card shows the chart dose and its mg/kg, nothing invented', () => {
+  const d = doses.amoxicillinChild(6, 7.5);
+  assert.equal(d.amount, '250 mg per dose');
+  assert.equal(d.perKg, '33 mg/kg/dose');
+  assert.equal(d.altSyrup, undefined);   // no second syrup strength
+  assert.equal(d.allergy, undefined);    // allergy is not part of the chart
+  assert.equal(d.note, undefined);       // no non-chart target dose
 });
