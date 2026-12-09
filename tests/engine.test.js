@@ -829,3 +829,9 @@ test('scope: the dose card shows the chart dose and its mg/kg, nothing invented'
   assert.equal(d.allergy, undefined);    // allergy is not part of the chart
   assert.equal(d.note, undefined);       // no non-chart target dose
 });
+
+test('p.12 the amoxicillin card states the daily total as well as the per-dose figure', () => {
+  const d = doses.amoxicillinChild(6, 5);
+  assert.equal(d.perKg, '50 mg/kg/dose');
+  assert.equal(d.daily, '500 mg per day (100 mg/kg/day)');
+});

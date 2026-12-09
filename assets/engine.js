@@ -83,6 +83,9 @@ export const doses = {
 
     if (typeof kg === 'number') {
       tail.perKg = `${Math.round(mg / kg)} mg/kg/dose`;
+      // The card states both figures: the per-dose value is what is measured out,
+      // the daily total is what the twice-daily instruction adds up to.
+      tail.daily = `${mg * 2} mg per day (${Math.round((mg * 2) / kg)} mg/kg/day)`;
       if (!inAgeBand) {
         tail.warning = `The weight puts this child in the ${r.rowAge} row while the age band is ${ageText(m)}; the weight-based dose is shown. Confirm the weight if this is unexpected.`;
       }
