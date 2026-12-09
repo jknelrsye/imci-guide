@@ -2,7 +2,7 @@
  * Strategy: network-first so an update lands on the next load, cache as the
  * offline fallback. Static images are cache-first.
  */
-const VERSION = 'imci-v2.2.0';
+const VERSION = 'imci-v2.3.0';
 const ASSETS = [
   './',
   './index.html',

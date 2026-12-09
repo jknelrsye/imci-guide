@@ -730,14 +730,14 @@ function resultHTML(r) {
   const findings = findingsRows();
   const summary = [
     `IMCI (${infant ? 'young infant' : 'child'}) — ${new Date().toLocaleDateString()}`,
-    'FINDINGS',
-    ...findings.map(([k, v]) => `  ${k}: ${v}`),
     'CLASSIFICATION',
     ...list.flatMap((c) => [
       `• ${c.label}`,
       ...c.actions.filter((a) => a.id !== 'return1').map((a) => `   - ${a.text}`),
     ]),
     followUp ? `Follow-up: ${followUp} days` : 'Refer urgently.',
+    'ASSESSMENT SUMMARY',
+    ...findings.map(([k, v]) => `  ${k}: ${v}`),
   ].join('\n');
 
   const quick = (top ? top.actions : []).filter((a) => a.id !== 'return1' && !(a.dose && a.dose.hold)).slice(0, 3);
@@ -763,19 +763,15 @@ function resultHTML(r) {
       <div class="chips" style="margin-top:0">${compact.map((c) => `<span class="pill green" style="margin:0">${esc(c.label)}</span>`).join('')}</div>
     </div>` : ''}
   </div>
-  <div class="card tight">
-    <details class="ref" style="border:0;padding:0;margin:0">
-      <summary>Assessment findings</summary>
-      <div class="body">
-        <table class="summ">
-          ${findings.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
-        </table>
-      </div>
-    </details>
-  </div>
   <div class="return">
     <h3>Return immediately if</h3>
     <ul>${returns.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>
+  </div>
+  <div class="card">
+    <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Assessment summary</div>
+    <table class="summ">
+      ${findings.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
+    </table>
   </div>
   <div class="card tight">
     <p class="help small" style="margin:0 0 10px">Nothing has been saved. Copy the summary into your own record if you need it.</p>
