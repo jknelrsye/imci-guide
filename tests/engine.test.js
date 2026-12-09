@@ -595,8 +595,55 @@ test('p.4 chest indrawing in an HIV-exposed child adds first-dose amoxicillin an
 test('p.12 amoxicillin follows weight when a weight is known', () => {
   // Wasted 18-month-old at 8 kg sits in the 4–<10 kg band, not the age band.
   const d = doses.amoxicillinChild(18, 8);
-  assert.equal(d.tabs, '1 tablet (250 mg)');
   assert.equal(d.syrup, '5 ml');
   assert.equal(d.basis, 'weight');
+  assert.equal(d.amount, '250 mg per dose');
   assert.equal(doses.amoxicillinChild(18).basis, 'age');
+});
+
+test('p.13 a 2-month-old is never handed a tablet for paracetamol', () => {
+  const d = doses.paracetamolChild(2, 4.5);
+  assert.match(d.form, /Syrup/);
+  assert.equal(d.tab100, undefined);
+  assert.equal(d.tab500, undefined);
+  // 15 mg/kg of 4.5 kg rounded to the nearest 5 mg, as syrup 120 mg/5 ml.
+  assert.equal(d.amount, '70 mg (15 mg/kg)');
+  assert.equal(d.dose, '2.9 ml');
+  assert.match(d.freq, /Every 6 hours/);
+});
+
+test('p.13 paracetamol stays within 10–20 mg/kg across the weight range', () => {
+  for (let kg = 3; kg <= 10; kg += 0.5) {
+    const d = doses.paracetamolChild(6, kg);
+    const mg = Number(d.amount.split(' ')[0]);
+    const perKg = mg / kg;
+    assert.ok(perKg >= 10 && perKg <= 20, `${kg} kg → ${perKg} mg/kg`);
+  }
+});
+
+test('p.13 from 12 months the tablet row matches the chart', () => {
+  const d = doses.paracetamolChild(18, 11);
+  assert.equal(d.tab100, '1 tablet');
+  assert.equal(d.tab500, '1/4 tablet');
+  assert.equal(d.amount, '100 mg per dose');
+});
+
+test('p.14 vitamin A is not quoted from the 6-month table for a younger infant', () => {
+  const r = classifySickChild(child({ ageMonths: 4, weightKg: 5.5, fever: { present: true, measlesNow: true } }));
+  const c = r.classifications.find((x) => x.id === 'measles');
+  const d = c.actions.find((a) => a.id === 'vitA').dose;
+  assert.equal(d.dose, undefined);
+  assert.match(d.note, /Under 6 months/);
+});
+
+test('p.12 the amoxicillin block flags a fixed dose that is high for the weight', () => {
+  const d = doses.amoxicillinChild(2, 4.5);
+  assert.equal(d.perKg, '56 mg/kg/dose');
+  assert.match(d.note, /111 mg\/kg\/day/);
+  assert.match(d.note, /2 ml \(101 mg\) twice daily/);
+  assert.match(d.syrup, /^5 ml/);
+});
+
+test('p.12 ciprofloxacin warns about the tablet form for infants', () => {
+  assert.match(doses.ciprofloxacin(2).note, /suspension/);
 });

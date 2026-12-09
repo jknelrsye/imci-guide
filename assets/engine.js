@@ -37,26 +37,85 @@ export const doses = {
   amoxicillinChild(m, kg) {
     const band = typeof kg === 'number' ? (kg < 10 ? 0 : kg < 14 ? 1 : 2) : m < 12 ? 0 : m < 36 ? 1 : 2;
     const rows = [
-      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml', conc: '250 mg/5 ml' },
-      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml', conc: '250 mg/5 ml' },
-      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml', conc: '250 mg/5 ml' },
+      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml' },
+      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml' },
+      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml' },
     ];
-    return { ...rows[band], age: ageText(m), basis: typeof kg === 'number' ? 'weight' : 'age' };
+    const r = rows[band];
+    const mg = [250, 500, 750][band];
+    const syrupFirst = typeof kg === 'number' ? kg < 10 : m < 12;
+    const head = {
+      age: ageText(m),
+      kg: r.kg,
+      basis: typeof kg === 'number' ? 'weight' : 'age',
+    };
+    const tail = { amount: `${mg} mg per dose` };
+    if (typeof kg === 'number') {
+      tail.perKg = `${Math.round(mg / kg)} mg/kg/dose`;
+      if ((mg / kg) * 2 > 80) {
+        const targetDoseMg = Math.round((kg * 45) / 2);
+        const targetMl = Math.round((targetDoseMg / 50) * 10) / 10;
+        tail.note = `The chart's fixed dose is high for ${kg} kg (${Math.round((mg / kg) * 2)} mg/kg/day). The usual target is 40–45 mg/kg/day: if syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily.`;
+      }
+    }
+    if (syrupFirst) {
+      return { ...head, syrup: r.syrup, conc: '250 mg/5 ml', ...tail, tablet: `${r.tabs} — only if syrup is not available` };
+    }
+    return { ...head, tabs: r.tabs, syrup: r.syrup, conc: '250 mg/5 ml', ...tail };
   },
+
   /** Oral amoxicillin for the young infant, twice daily for 5 days (p.28). */
   amoxicillinInfant(m) {
-    if (m < 1) return { age: 'Birth up to 1 month', kg: '< 4 kg', tabs: '1/4 tablet (250 mg)', syrup: '2.5 ml (125 mg/5 ml)' };
-    return { age: '1 month up to 2 months', kg: '4 – <6 kg', tabs: '1/2 tablet (250 mg)', syrup: '5 ml (125 mg/5 ml)' };
+    if (m < 1) return { age: 'Birth up to 1 month', kg: '< 4 kg', syrup: '2.5 ml (125 mg/5 ml)', tablet: '1/4 tablet (250 mg) — only if syrup is not available' };
+    return { age: '1 month up to 2 months', kg: '4 – <6 kg', syrup: '5 ml (125 mg/5 ml)', tablet: '1/2 tablet (250 mg) — only if syrup is not available' };
   },
   /** Ciprofloxacin for dysentery, twice daily for 3 days (p.12). */
   ciprofloxacin(m) {
-    if (m < 6) return { age: 'Less than 6 months', tab250: '1/2 tablet', tab500: '1/4 tablet' };
-    return { age: '6 months up to 5 years', tab250: '1 tablet', tab500: '1/2 tablet' };
+    if (m < 6) return { age: 'Less than 6 months', tab250: '1/2 tablet', tab500: '1/4 tablet', target: '15 mg/kg per dose', note: 'Disperse the tablet in a little water; oral suspension is preferred for infants.' };
+    return { age: '6 months up to 5 years', tab250: '1 tablet', tab500: '1/2 tablet', target: '15 mg/kg per dose' };
   },
-  /** Paracetamol for high fever (≥38.5 °C) or ear pain, every 6 hours (p.13). */
-  paracetamolChild(m) {
-    if (m < 36) return { age: '2 months up to 3 years (4 – <14 kg)', tab100: '1 tablet', tab500: '1/4 tablet' };
-    return { age: '3 years up to 5 years (14 – <19 kg)', tab100: '1 1/2 tablets', tab500: '1/2 tablet' };
+  /** Paracetamol for high fever (≥38.5 °C) or ear pain, every 6 hours (p.13).
+   *  The booklet's table offers tablets only. Under 12 months a tablet is the
+   *  wrong formulation, so the dose is calculated at 15 mg/kg and given as syrup. */
+  paracetamolChild(m, kg) {
+    const perMl = 24; // 120 mg / 5 ml
+    if (m < 12) {
+      if (typeof kg !== 'number') {
+        return {
+          form: 'Syrup 120 mg/5 ml',
+          dose: '3 – 5 ml',
+          freq: 'Every 6 hours until the fever or ear pain is gone',
+          note: 'Enter a weight for an exact dose. Do not give tablets to an infant.',
+        };
+      }
+      const mg = Math.round((kg * 15) / 5) * 5;
+      const ml = Math.round((mg / perMl) * 10) / 10;
+      return {
+        form: 'Syrup 120 mg/5 ml',
+        dose: `${ml} ml`,
+        amount: `${mg} mg (15 mg/kg)`,
+        freq: 'Every 6 hours until the fever or ear pain is gone',
+        note: 'Do not give tablets to an infant.',
+      };
+    }
+    if (m < 36) {
+      return {
+        form: 'Tablet 100 mg, or syrup 120 mg/5 ml',
+        tab100: '1 tablet',
+        tab500: '1/4 tablet',
+        syrup: `${Math.round((100 / perMl) * 10) / 10} ml`,
+        amount: '100 mg per dose',
+        freq: 'Every 6 hours until the fever or ear pain is gone',
+      };
+    }
+    return {
+      form: 'Tablet 100 mg, or syrup 120 mg/5 ml',
+      tab100: '1 1/2 tablets',
+      tab500: '1/2 tablet',
+      syrup: `${Math.round((150 / perMl) * 10) / 10} ml`,
+      amount: '150 mg per dose',
+      freq: 'Every 6 hours until the fever or ear pain is gone',
+    };
   },
   paracetamolInfant() {
     return { age: 'Young infant (4 – <6 kg)', tab100: '—', syrup120: '2 ml', syrup: 'Paracetamol syrup 120 mg/5 ml' };
@@ -370,7 +429,7 @@ export function classifySickChild(p) {
     const paracetamolLine = {
       id: 'para-now',
       text: 'Give paracetamol for high fever (38.5 °C or above): one dose in the clinic now, then every 6 hours until the high fever is gone',
-      dose: doses.paracetamolChild(m),
+      dose: doses.paracetamolChild(m, kg),
     };
 
     if (convulsion) {
@@ -430,7 +489,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('complicated-measles', 'SEVERE COMPLICATED MEASLES', 'pink', 'measles', [
-          { id: 'vitA', text: 'Give one dose of Vitamin A now, and record it on the child\'s card', dose: doses.vitaminA(m) },
+          { id: 'vitA', text: 'Give one dose of Vitamin A now, and record it on the child\'s card', dose: m >= 6 ? doses.vitaminA(m) : { note: 'Under 6 months: use the national vitamin A dose for this age.' } },
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
           { id: 'eye', text: 'If clouding of the cornea or pus draining from the eye, apply tetracycline eye ointment' },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
@@ -441,7 +500,7 @@ export function classifySickChild(p) {
     } else if (f.pusEye || f.mouthUlcers) {
       out.push(
         cls('measles-complications', 'MEASLES WITH EYE OR MOUTH COMPLICATIONS', 'yellow', 'measles', [
-          { id: 'vitA', text: 'Give Vitamin A treatment', dose: doses.vitaminA(m) },
+          { id: 'vitA', text: 'Give one dose of Vitamin A now, and record it on the child\'s card', dose: m >= 6 ? doses.vitaminA(m) : { note: 'Under 6 months: use the national vitamin A dose for this age.' } },
           { id: 'eye', text: 'If pus draining from the eye, treat eye infection with tetracycline eye ointment', when: !!f.pusEye },
           { id: 'gv', text: 'If mouth ulcers, treat with gentian violet', when: !!f.mouthUlcers },
           { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
@@ -450,7 +509,7 @@ export function classifySickChild(p) {
     } else {
       out.push(
         cls('measles', 'MEASLES', 'green', 'measles', [
-          { id: 'vitA', text: 'Give Vitamin A treatment', dose: doses.vitaminA(m) },
+          { id: 'vitA', text: 'Give one dose of Vitamin A now, and record it on the child\'s card', dose: m >= 6 ? doses.vitaminA(m) : { note: 'Under 6 months: use the national vitamin A dose for this age.' } },
         ]),
       );
     }
@@ -464,7 +523,7 @@ export function classifySickChild(p) {
       out.push(
         cls('mastoiditis', 'MASTOIDITIS', 'pink', 'ear problem', [
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
-          { id: 'para', text: 'Give first dose of paracetamol for pain, then every 6 hours until the pain is gone', dose: doses.paracetamolChild(m) },
+          { id: 'para', text: 'Give first dose of paracetamol for pain, then every 6 hours until the pain is gone', dose: doses.paracetamolChild(m, kg) },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ]),
       );
@@ -480,7 +539,7 @@ export function classifySickChild(p) {
       out.push(
         cls('acute-ear', 'ACUTE EAR INFECTION', 'yellow', 'ear problem', [
           { id: 'abx', text: 'Give an antibiotic for 5 days — first-line for ear infection: oral amoxicillin', dose: { amox: doses.amoxicillinChild(m, kg) } },
-          { id: 'para', text: 'Give paracetamol for pain, every 6 hours until the pain is gone', dose: doses.paracetamolChild(m) },
+          { id: 'para', text: 'Give paracetamol for pain, every 6 hours until the pain is gone', dose: doses.paracetamolChild(m, kg) },
           { id: 'wick', text: 'Dry the ear by wicking' },
           { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
         ]),

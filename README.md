@@ -58,6 +58,20 @@ npm run verify             # tests + 540 generated invariant cases
 address such as `http://192.168.1.15:8099` does **not**, so open the app over HTTPS (tunnel
 or hosting) if you want the phone to keep it offline after the tab is closed.
 
+## Dosing rules
+
+- **Weight first.** Every drug uses the entered weight when there is one, and the booklet's
+  age band only when it is missing. The card shows which basis was used.
+- **Right formulation.** Under 12 months nothing is prescribed as a tablet: paracetamol is
+  calculated at 15 mg/kg and given as syrup 120 mg/5 ml (so a 4.5 kg infant gets 2.9 ml, not
+  "1 tablet"); amoxicillin leads with the syrup volume and lists the tablet only as a
+  fallback.
+- **The arithmetic is shown** — amount per dose and mg/kg — so an outlier is visible. The
+  booklet's fixed 250 mg amoxicillin for a 4.5 kg infant is 111 mg/kg/day, and the card says
+  so, with the 40–45 mg/kg/day alternative (2 ml twice daily) instead.
+- Vitamin A is not quoted from the 6-month table for a younger infant; the card defers to
+  the national dose.
+
 ## Accuracy
 
 Every rule and dose in `assets/engine.js` was transcribed from the chart booklet pages
