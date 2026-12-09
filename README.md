@@ -63,6 +63,21 @@ npm run verify             # tests + 540 generated invariant cases
 address such as `http://192.168.1.15:8099` does **not**, so open the app over HTTPS (tunnel
 or hosting) if you want the phone to keep it offline after the tab is closed.
 
+## Designed for the barangay, not the ward
+
+IMCI exists so a nurse or midwife can manage the common childhood illnesses near home. The app
+keeps that contract:
+
+- **Only the inputs the chart asks for** — age, weight, temperature, the signs in the chart. No
+  z-score, no length board, no pulse oximeter, no laboratory except the malaria RDT the RHU
+  already uses.
+- **Nothing blocks the worker.** Under 6 months, where MUAC is not valid, malnutrition is judged
+  on oedema, visible severe wasting and the weight on the child's card — and the card says to
+  refer if in doubt, rather than demanding a measurement the health station does not have.
+- **Three lines first.** The result opens with *Do now* — at most three actions with the volume
+  to draw up — and keeps the full plan, footnotes and findings one scroll below.
+- **The safety checks are optional and default off**, so an ordinary case is not slowed down.
+
 ## Safety checks (beyond the chart)
 
 Before the assessment the app asks four things the chart assumes but cannot know:

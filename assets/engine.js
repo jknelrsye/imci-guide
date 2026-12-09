@@ -708,7 +708,7 @@ export function classifySickChild(p) {
   const z = typeof n.wfhZ === 'number' ? n.wfhZ : null;
   // MUAC cut-offs are validated for 6–59 months only.
   const muac = typeof n.muacMm === 'number' && m >= 6 ? n.muacMm : null;
-  const sam = !!n.oedemaBothFeet || (z !== null && z < -3) || (muac !== null && muac < 115);
+  const sam = !!n.oedemaBothFeet || !!n.severeWasting || (z !== null && z < -3) || (muac !== null && muac < 115);
   const mam = !sam && ((z !== null && z >= -3 && z < -2) || (muac !== null && muac >= 115 && muac < 125));
 
   if (sam) {

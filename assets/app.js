@@ -381,9 +381,9 @@ function stepNutrition() {
   const m = S.patient.ageMonths;
   const muacValid = m >= 6;
   const muac = muacValid && typeof n.muacMm === 'number' ? n.muacMm : null;
-  const sam = !!n.oedemaBothFeet || (muac !== null && muac < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
+  const sam = !!n.oedemaBothFeet || !!n.severeWasting || (muac !== null && muac < 115) || (typeof n.wfhZ === 'number' && n.wfhZ < -3);
   const mam = !sam && ((muac !== null && muac >= 115 && muac < 125) || (typeof n.wfhZ === 'number' && n.wfhZ >= -3 && n.wfhZ < -2));
-  const measured = n.oedemaBothFeet || muac !== null || typeof n.wfhZ === 'number';
+  const measured = n.oedemaBothFeet || n.severeWasting || muac !== null || typeof n.wfhZ === 'number';
   const label = sam ? 'Severe acute malnutrition' : mam ? 'Moderate acute malnutrition' : measured ? 'No acute malnutrition' : 'Not measured yet';
   const tone = sam ? 'pink' : mam ? 'yellow' : measured ? 'green' : 'yellow';
 
@@ -392,12 +392,13 @@ function stepNutrition() {
     <h2 class="q">Check for acute malnutrition</h2>
     <p class="help">Look for oedema of both feet, then measure.</p>
     ${toggle('nutrition.oedemaBothFeet', 'Oedema of both feet')}
+    ${toggle('nutrition.severeWasting', 'Visible severe wasting', 'Very thin, ribs and shoulder bones showing, no fat on the buttocks')}
     ${muacValid
       ? `${num('nutrition.muacMm', 'MUAC', { unit: 'mm', min: 60, max: 200, ph: 'e.g. 135', mt: 10 })}
          <div class="chips">
            ${[110, 118, 125, 135].map((x) => `<button class="chip" data-act="set" data-path="nutrition.muacMm" data-val="${x}">${x} mm</button>`).join('')}
          </div>`
-      : `<p class="help small" style="margin-top:10px">Under 6 months MUAC is not validated — use the weight-for-length z-score (or oedema) here.</p>`}
+      : `<p class="help small" style="margin-top:10px">Under 6 months MUAC is not validated. Judge by oedema, visible severe wasting, and the weight-for-age on the child's card; if in doubt, refer.</p>`}
     ${num('nutrition.wfhZ', 'Weight-for-height / length z-score (optional)', { unit: 'z', step: 0.1, ph: 'e.g. -2.5', mt: 14 })}
   </div>
   ${sam ? `
@@ -711,6 +712,22 @@ function findingsRows() {
   return rows;
 }
 
+function briefDose(a) {
+  const d = a.dose;
+  if (!d) return '';
+  if (typeof d === 'string') return d;
+  if (d.hold) return '';
+  if (d.syrup) return `${d.syrup}${d.amount ? ` (${d.amount})` : ''}`;
+  if (d.tabs) return d.tabs;
+  if (d.tab100) return `${d.tab100} (100 mg)`;
+  if (d.dose) return d.dose;
+  if (d.volume) return d.volume;
+  if (d.al) return d.al;
+  if (d.ors) return d.ors;
+  if (d.amp) return `${d.amp} ampicillin + ${d.gent} gentamicin`;
+  return '';
+}
+
 function resultHTML(r) {
   const order = { pink: 0, yellow: 1, green: 2 };
   const list = [...r.classifications].sort((a, b) => order[a.color] - order[b.color]);
@@ -753,12 +770,23 @@ function resultHTML(r) {
     followUp ? `Follow-up: ${followUp} days` : 'Refer urgently.',
   ].join('\n');
 
+  const quick = (top ? top.actions : []).filter((a) => a.id !== 'return1' && !(a.dose && a.dose.hold)).slice(0, 3);
+
   return `
   <div class="banner ${tone}">
     <span class="lbl">${headline}</span>
     <h2>${esc(subline)}</h2>
     <p>${r.urgentReferral ? 'Give the pre-referral treatments below, then send to hospital.' : followUp ? `Follow-up in ${followUp} day${followUp === 1 ? '' : 's'}.` : 'Complete the treatment below.'}</p>
   </div>
+  ${quick.length ? `<div class="card">
+    <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Do now</div>
+    <ol class="quick">${quick.map((a) => {
+      const b = briefDose(a);
+      const short = a.text.split(':')[0];
+      return `<li>${esc(short)}${b ? `<b>${esc(b)}</b>` : ''}</li>`;
+    }).join('')}</ol>
+    <p class="help small" style="margin:10px 0 0">Full plan, footnotes and findings below.</p>
+  </div>` : ''}
   <div class="card">${blocks}
     ${compact.length ? `<div style="border-top:1px solid var(--line);margin-top:16px;padding-top:14px">
       <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Also assessed</div>
@@ -910,7 +938,7 @@ function render() {
     if (S.step === 'nutrition') {
       const n = S.nutrition;
       const mNow = S.route === 'infant' ? S.patient.ageDays / 30.44 : S.patient.ageMonths;
-      const ok = n.oedemaBothFeet || typeof n.wfhZ === 'number' || (mNow >= 6 && typeof n.muacMm === 'number');
+      const ok = n.oedemaBothFeet || n.severeWasting || typeof n.wfhZ === 'number' || (mNow >= 6 && typeof n.muacMm === 'number');
       nextDisabled = !ok;
     }
     if (S.step === 'patient') {

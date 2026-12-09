@@ -295,6 +295,10 @@ footer {
 .dose .dose-warn { color: #9c0b4d; font-weight: 600; }
 .dose .dose-warn b { color: #9c0b4d; }
 
+.quick { margin: 0; padding-left: 20px; }
+.quick li { font-size: 16.5px; line-height: 1.35; margin: 9px 0; color: var(--ink); }
+.quick li b { display: block; font-size: 14.5px; color: var(--brand); font-weight: 700; margin-top: 2px; }
+
 .footnotes { margin-top: 12px; padding-top: 10px; border-top: 1px dotted var(--line); }
 .footnotes p { margin: 0 0 6px; font-size: 12.5px; line-height: 1.4; color: var(--muted); }
 .footnotes p:last-child { margin-bottom: 0; }
