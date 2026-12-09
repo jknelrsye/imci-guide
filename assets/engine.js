@@ -302,7 +302,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('severe-pneumonia', 'SEVERE PNEUMONIA OR VERY SEVERE DISEASE', 'pink', 'cough or difficult breathing', [
-          { id: 'abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg), then refer urgently', dose: doses.imAmpGentChild(m) },
+          { id: 'abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg), then refer urgently', dose: { ...doses.imAmpGentChild(m), note: 'Volumes assume ampicillin 200 mg/ml and gentamicin 40 mg/ml — check your vial strengths.' } },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ], [
           'If referral is not possible, manage the child as described in the pneumonia section of the national referral guidelines or as in the WHO Pocket Book for hospital care for children.',
@@ -705,7 +705,7 @@ export function classifyYoungInfant(p) {
     urgent = true;
     out.push(
       cls('very-severe-disease-infant', 'VERY SEVERE DISEASE', 'pink', 'very severe disease', [
-        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: doses.imAmpGentInfant(kg, p.ageDays) },
+        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: { ...doses.imAmpGentInfant(kg, p.ageDays), note: 'Volumes assume ampicillin 200 mg/ml and gentamicin 40 mg/ml — check your vial strengths.' } },
         { id: 'sugar', text: 'Treat to prevent low blood sugar' },
         { id: 'refer', text: 'Refer URGENTLY to hospital' },
         { id: 'warm', text: 'Advise mother how to keep the infant warm on the way to the hospital' },
