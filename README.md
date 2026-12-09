@@ -1,5 +1,7 @@
 # IMCI Guide
 
+**Live:** https://jknelrsye.github.io/imci-guide/ · **Source:** https://github.com/jknelrsye/imci-guide
+
 A mobile-first, offline-capable web app that replaces page-flipping through the WHO
 **Integrated Management of Childhood Illness — Chart Booklet (March 2014)** with a guided
 flow: assess → classify → treat.
@@ -76,6 +78,15 @@ import, so a passing test is the code path the app actually executes.
   booklet's per-classification follow-up tables (pp. 30–33) are not yet a separate flow.
 - The skin-problem annex and the ART initiation/follow-up recording forms are not
   included.
+
+## Deployment
+
+- **GitHub Pages** serves `main` from the repository root. Open the live URL on a phone,
+  *Add to Home Screen*, and it keeps working with no connection. `.nojekyll` is present so
+  Pages serves the files as-is; all paths are relative, so the `/imci-guide/` sub-path works.
+- **LAN** for testing on the clinic network: `pm2 start ecosystem.config.cjs` →
+  `http://<host>:8099`. Plain HTTP on a LAN IP is not a secure context, so the phone can only
+  install/keep the app offline from the HTTPS URL.
 
 ## Files
 
