@@ -315,6 +315,18 @@ footer {
 
 .note { font-size: 12.5px; color: var(--muted); text-align: center; margin: 6px 0 0; line-height: 1.4; }
 
+.credit {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .04em;
+  color: var(--muted);
+  text-align: center;
+  margin: 18px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  opacity: .9;
+}
+
 /* ---------- start ---------- */
 .hero { text-align: center; padding: 26px 8px 10px; }
 .hero .logo {

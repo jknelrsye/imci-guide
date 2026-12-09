@@ -148,7 +148,8 @@ function stepStart() {
     <span>Reference<small>Danger signs, doses, Plan A/B/C</small></span>
     <span class="arrow">›</span>
   </button>
-  <p class="note">WHO IMCI Chart Booklet, March 2014.<br>Nothing is saved — no patient details are entered.</p>`;
+  <p class="note">WHO IMCI Chart Booklet, March 2014.<br>Nothing is saved — no patient details are entered.</p>
+  <p class="credit">Vcoded by Ken Jesryl C</p>`;
 }
 
 function stepPatient() {
