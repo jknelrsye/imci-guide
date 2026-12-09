@@ -1,4 +1,4 @@
-import { classifySickChild, classifyYoungInfant, FAST_BREATHING, anyDangerSigns } from './engine.js';
+import { classifySickChild, classifyYoungInfant, FAST_BREATHING, anyDangerSigns, weightPlausible, expectedWeightRange } from './engine.js';
 
 /* ------------------------------------------------------------------ */
 /* State                                                              */
@@ -113,6 +113,17 @@ const yesno = (path, label, opts = {}) => `
     </div>
   </div>`;
 
+function weightWarning() {
+  const kg = S.patient.weightKg;
+  const m = S.route === 'infant' ? (S.patient.ageDays != null ? S.patient.ageDays / 30.44 : null) : S.patient.ageMonths;
+  if (typeof kg !== 'number' || typeof m !== 'number') return '';
+  if (weightPlausible(m, kg)) return '';
+  const [lo, hi] = expectedWeightRange(m);
+  return `<div class="dose" style="margin-top:14px;border-color:#d4176f;background:#fde8f2;color:#6d0a36">
+    <span><b>Check the weight:</b> ${esc(kg)} kg is far outside the expected range for ${esc(Math.round(m))} months (about ${esc(lo)}–${esc(hi)} kg). Re-weigh, or check that the scale is in kilograms, before dosing — every dose on the next screens uses this number.</span>
+  </div>`;
+}
+
 const sectionHead = (path, q, help) => `
   <div class="card">
     <h2 class="q">${esc(q)}</h2>
@@ -180,6 +191,7 @@ function stepPatient() {
     ${num('patient.weightKg', 'Weight (optional, used for dosing)', { unit: 'kg', step: 0.1, ph: 'e.g. 9.5', mt: 0 })}
     ${num('patient.tempC', 'Temperature (optional)', { unit: '°C', step: 0.1, ph: 'e.g. 38.2', mt: 14 })}
     <p class="help small" style="margin-top:12px">Axillary. Fever is 37.5 °C or above; low body temperature is below 35.5 °C.</p>
+    ${weightWarning()}
   </div>`;
 }
 
@@ -532,9 +544,9 @@ function compute() {
 }
 
 const DOSE_LABELS = {
-  age: 'Age band', kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', tablet: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
+  age: 'Age band', rowAge: 'Dose band (age)', childAge: "Child's age", kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', tablet: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
   tab250: 'Tablet 250 mg', dose: 'Dose', note: 'Note', volume: 'Volume', amp: 'Ampicillin', gent: 'Gentamicin',
-  form: 'Form', amount: 'Amount', freq: 'Frequency', target: 'Target dose', perKg: 'Per kg',
+  form: 'Form', amount: 'Amount', freq: 'Frequency', target: 'Target dose', perKg: 'Per kg', warning: 'Check',
   gentNote: 'Gentamicin basis', packets: 'RUTF per day', week: 'Packets per week', al: 'Artemether-lumefantrine',
   ors: 'ORS', conc: 'Syrup concentration', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
 };
@@ -546,6 +558,7 @@ function doseHTML(d) {
   for (const [k, v] of Object.entries(d)) {
     if (v == null || v === '' || v === '—') continue;
     if (k === 'amox') { rows.push(doseHTML(v).replace('<div class="dose">', '').replace(/<\/div>$/, '')); continue; }
+    if (k === 'warning') { rows.push(`<span class="dose-warn"><b>Check:</b> ${esc(v)}</span>`); continue; }
     rows.push(`<span><b>${esc(DOSE_LABELS[k] || k)}:</b> ${esc(v)}${k === 'packets' ? ' packets' : ''}</span>`);
   }
   return rows.length ? `<div class="dose">${rows.join('')}</div>` : '';

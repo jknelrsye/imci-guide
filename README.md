@@ -67,8 +67,14 @@ or hosting) if you want the phone to keep it offline after the tab is closed.
   "1 tablet"); amoxicillin leads with the syrup volume and lists the tablet only as a
   fallback.
 - **The arithmetic is shown** — amount per dose and mg/kg — so an outlier is visible. The
-  booklet's fixed 250 mg amoxicillin for a 4.5 kg infant is 111 mg/kg/day, and the card says
-  so, with the 40–45 mg/kg/day alternative (2 ml twice daily) instead.
+  booklet's fixed 250 mg amoxicillin for a 4.5 kg infant is 56 mg/kg/dose, above the
+  40 mg/kg/dose target; the card says so and offers the weight-based volume (3.6 ml twice
+  daily).
+- **Age and weight must agree with the dose band.** The card names the band it used and the
+  child's own age, and says so when they disagree: a 6-month-old recorded at 13.2 kg is
+  dosed from the 12-month–3-year row, and the card tells you to re-weigh before prescribing.
+- **Impossible weights are questioned**, not used: a weight far outside the range for the
+  age (e.g. 13.2 kg at 6 months) raises a warning on the patient screen and on every dose.
 - Vitamin A is not quoted from the 6-month table for a younger infant; the card defers to
   the national dose.
 

@@ -12,6 +12,31 @@ export const COLORS = {
   green: { key: 'green', label: 'Home care', css: 'green' },
 };
 
+const MEDIAN_KG = [[0, 3.3], [1, 4.5], [2, 5.6], [3, 6.4], [6, 7.9], [9, 8.9], [12, 9.6], [18, 10.9], [24, 12.2], [36, 14.1], [48, 16.3], [60, 18.3]];
+
+/** Rough weight-for-age sanity check: false when the weight is far outside the
+ *  range a child of that age can plausibly have (data-entry or scale-unit error). */
+export function weightPlausible(ageMonths, kg) {
+  if (typeof kg !== 'number' || typeof ageMonths !== 'number') return true;
+  const m = Math.max(0, Math.min(60, ageMonths));
+  let i = 0;
+  while (i < MEDIAN_KG.length - 2 && MEDIAN_KG[i + 1][0] < m) i++;
+  const [a0, w0] = MEDIAN_KG[i];
+  const [a1, w1] = MEDIAN_KG[i + 1];
+  const median = w0 + ((w1 - w0) * (m - a0)) / (a1 - a0);
+  return kg >= median * 0.6 && kg <= median * 1.5;
+}
+
+export function expectedWeightRange(ageMonths) {
+  const m = Math.max(0, Math.min(60, ageMonths));
+  let i = 0;
+  while (i < MEDIAN_KG.length - 2 && MEDIAN_KG[i + 1][0] < m) i++;
+  const [a0, w0] = MEDIAN_KG[i];
+  const [a1, w1] = MEDIAN_KG[i + 1];
+  const median = w0 + ((w1 - w0) * (m - a0)) / (a1 - a0);
+  return [Math.round(median * 0.6 * 10) / 10, Math.round(median * 1.5 * 10) / 10];
+}
+
 export const FAST_BREATHING = (ageMonths) => (ageMonths < 12 ? 50 : 40);
 
 export function anyDangerSigns(d = {}) {
@@ -37,25 +62,33 @@ export const doses = {
   amoxicillinChild(m, kg) {
     const band = typeof kg === 'number' ? (kg < 10 ? 0 : kg < 14 ? 1 : 2) : m < 12 ? 0 : m < 36 ? 1 : 2;
     const rows = [
-      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml' },
-      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml' },
-      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml' },
+      { rowAge: '2 months up to 12 months', minM: 2, maxM: 12, kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml' },
+      { rowAge: '12 months up to 3 years', minM: 12, maxM: 36, kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml' },
+      { rowAge: '3 years up to 5 years', minM: 36, maxM: 60, kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml' },
     ];
     const r = rows[band];
     const mg = [250, 500, 750][band];
     const syrupFirst = typeof kg === 'number' ? kg < 10 : m < 12;
+    const inAgeBand = m >= r.minM && m < r.maxM;
+
     const head = {
-      age: ageText(m),
+      rowAge: r.rowAge,
+      childAge: ageText(m),
       kg: r.kg,
       basis: typeof kg === 'number' ? 'weight' : 'age',
     };
     const tail = { amount: `${mg} mg per dose` };
+
     if (typeof kg === 'number') {
-      tail.perKg = `${Math.round(mg / kg)} mg/kg/dose`;
-      if ((mg / kg) * 2 > 90) {
-        const targetDoseMg = Math.round((kg * 45) / 2);
+      const perKg = mg / kg;
+      tail.perKg = `${Math.round(perKg)} mg/kg/dose`;
+      if (perKg > 50) {
+        const targetDoseMg = Math.round((kg * 40) / 5) * 5;
         const targetMl = Math.round((targetDoseMg / 50) * 10) / 10;
-        tail.note = `The chart's fixed dose is high for ${kg} kg (${Math.round((mg / kg) * 2)} mg/kg/day). The usual target is 40–45 mg/kg/day: if syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily.`;
+        tail.note = `The chart's ${mg} mg is above the 40 mg/kg/dose target at this weight (${Math.round(perKg)} mg/kg/dose). If syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily is the weight-based dose.`;
+      }
+      if (!inAgeBand) {
+        tail.warning = `Weight places this child in the ${r.rowAge} band, but the recorded age is ${ageText(m)}. Check the weight and the scale unit (lb or kg) before prescribing.`;
       }
     }
     if (syrupFirst) {

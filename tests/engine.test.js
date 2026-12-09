@@ -6,7 +6,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifySickChild, classifyYoungInfant, doses, FAST_BREATHING } from '../assets/engine.js';
+import { classifySickChild, classifyYoungInfant, doses, FAST_BREATHING, weightPlausible, expectedWeightRange } from '../assets/engine.js';
 
 const ids = (r) => r.classifications.map((c) => c.id);
 const has = (r, id) => ids(r).includes(id);
@@ -639,9 +639,31 @@ test('p.14 vitamin A is not quoted from the 6-month table for a younger infant',
 test('p.12 the amoxicillin block flags a fixed dose that is high for the weight', () => {
   const d = doses.amoxicillinChild(2, 4.5);
   assert.equal(d.perKg, '56 mg/kg/dose');
-  assert.match(d.note, /111 mg\/kg\/day/);
-  assert.match(d.note, /2 ml \(101 mg\) twice daily/);
+  assert.match(d.note, /40 mg\/kg\/dose/);
+  // 4.5 kg x 40 mg/kg/dose = 180 mg = 3.6 ml of the 250 mg/5 ml syrup.
+  assert.match(d.note, /3\.6 ml \(180 mg\) twice daily/);
   assert.match(d.syrup, /^5 ml/);
+});
+
+test('p.12 a weight that contradicts the age band is called out, not silently dosed', () => {
+  // 6-month-old recorded at 13.2 kg falls in the 12 months–3 years row.
+  const d = doses.amoxicillinChild(6, 13.2);
+  assert.equal(d.rowAge, '12 months up to 3 years');
+  assert.equal(d.childAge, '2 months up to 12 months');
+  assert.match(d.warning, /check the weight/i);
+});
+
+test('p.12 the child age and the dose band agree when the weight fits', () => {
+  const d = doses.amoxicillinChild(6, 7.5);
+  assert.equal(d.warning, undefined);
+  assert.equal(d.rowAge, '2 months up to 12 months');
+});
+
+test('weight plausibility rejects an impossible weight for the age', () => {
+  assert.equal(weightPlausible(6, 13.2), false);
+  assert.equal(weightPlausible(6, 7.5), true);
+  assert.equal(weightPlausible(24, 12), true);
+  assert.deepEqual(expectedWeightRange(6), [4.7, 11.9]);
 });
 
 test('p.12 ciprofloxacin warns about the tablet form for infants', () => {
