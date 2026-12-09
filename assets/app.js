@@ -524,7 +524,7 @@ const DOSE_LABELS = {
   age: 'Age band', kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
   tab250: 'Tablet 250 mg', dose: 'Dose', note: 'Note', volume: 'Volume', amp: 'Ampicillin', gent: 'Gentamicin',
   gentNote: 'Gentamicin basis', packets: 'RUTF per day', week: 'Packets per week', al: 'Artemether-lumefantrine',
-  ors: 'ORS', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
+  ors: 'ORS', conc: 'Syrup concentration', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
 };
 
 function doseHTML(d) {

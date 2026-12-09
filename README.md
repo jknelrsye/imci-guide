@@ -34,6 +34,13 @@ npm run verify             # tests + 540 generated invariant cases
   instructions, its conditional lines ("If the child also has another severe
   classification…", "If chest indrawing in an HIV-exposed child…") and its footnotes under
   each block — not a paraphrase.
+- **The drug pages are folded into the steps**, so nobody has to flip to them: paracetamol
+  "one dose in the clinic now, then every 6 hours until the high fever or ear pain is
+  gone" with the 100 mg/500 mg table; artemether-lumefantrine first dose observed for an
+  hour, second dose after 8 hours, then twice daily for two days, with food; amoxicillin
+  twice daily for 5 days with the syrup concentration; ciprofloxacin 15 mg/kg twice daily
+  for 3 days; zinc and iron daily for 14 days; mebendazole 500 mg single dose; the full
+  Plan C regimen in the block; ORS teaching and the two take-home packets.
 - **Follow-up interval** is the earliest one among the classifications, with the
   "return immediately" list for the route.
 - **Reference tab** with fast-breathing cut-offs, danger signs, dehydration rules,

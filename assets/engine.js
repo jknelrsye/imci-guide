@@ -37,9 +37,9 @@ export const doses = {
   amoxicillinChild(m, kg) {
     const band = typeof kg === 'number' ? (kg < 10 ? 0 : kg < 14 ? 1 : 2) : m < 12 ? 0 : m < 36 ? 1 : 2;
     const rows = [
-      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml' },
-      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml' },
-      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml' },
+      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml', conc: '250 mg/5 ml' },
+      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml', conc: '250 mg/5 ml' },
+      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml', conc: '250 mg/5 ml' },
     ];
     return { ...rows[band], age: ageText(m), basis: typeof kg === 'number' ? 'weight' : 'age' };
   },
@@ -243,7 +243,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('severe-pneumonia', 'SEVERE PNEUMONIA OR VERY SEVERE DISEASE', 'pink', 'cough or difficult breathing', [
-          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg), then refer urgently', dose: doses.imAmpGentChild(m) },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ], [
           'If referral is not possible, manage the child as described in the pneumonia section of the national referral guidelines or as in the WHO Pocket Book for hospital care for children.',
@@ -253,7 +253,7 @@ export function classifySickChild(p) {
     } else if (respSigns) {
       out.push(
         cls('pneumonia', 'PNEUMONIA', 'yellow', 'cough or difficult breathing', [
-          { id: 'amox', text: 'Give oral Amoxicillin for 5 days', dose: doses.amoxicillinChild(m, kg) },
+          { id: 'amox', text: 'Give oral amoxicillin (first-line antibiotic) two times daily for 5 days', dose: doses.amoxicillinChild(m, kg) },
           { id: 'wheeze', text: 'If wheezing (or it disappeared after a rapidly acting bronchodilator), give an inhaled bronchodilator for 5 days', when: !!c.wheezing },
           { id: 'hiv-indrawing', text: 'If chest indrawing in an HIV-exposed or HIV-infected child, give first dose of amoxicillin and refer', when: indrawing },
           { id: 'soothe', text: 'Soothe the throat and relieve the cough with a safe remedy' },
@@ -300,24 +300,27 @@ export function classifySickChild(p) {
           { id: 'refer-other', text: 'If the child also has another severe classification: refer URGENTLY to hospital with mother giving frequent sips of ORS on the way', when: d.otherSevere !== false },
           { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
           { id: 'cholera', text: 'If the child is 2 years or older and there is cholera in your area, give antibiotic for cholera', when: m >= 24 },
-        ]),
+        ], ['Plan C: Ringer\'s lactate (or normal saline) 100 ml/kg — under 12 months: 30 ml/kg in 1 hour then 70 ml/kg in 5 hours; 12 months to 5 years: 30 ml/kg in 30 minutes then 70 ml/kg in 2½ hours. Repeat the first dose once if the radial pulse is still very weak. Reassess every 1–2 hours.']),
       );
     } else if (dz === 'some') {
       out.push(
         cls('some-dehydration', 'SOME DEHYDRATION', 'yellow', 'diarrhoea', [
           { id: 'planB', text: 'Give fluid, zinc supplements, and food for some dehydration (Plan B)', dose: { ors: `${doses.planB_ors(kg)} over the first 4 hours` } },
-          { id: 'zinc', text: 'Give zinc supplements', dose: doses.zinc(m) },
+          { id: 'zinc', text: 'Give zinc supplements, 1 dose daily for 14 days', dose: doses.zinc(m) },
           { id: 'refer-other', text: 'If the child also has a severe classification: refer URGENTLY to hospital with mother giving frequent sips of ORS on the way', when: d.otherSevere !== false },
           { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
+          { id: 'ors-teach', text: 'Show the mother how to give ORS: if the child vomits, wait 10 minutes then continue more slowly. Give her enough packets to finish rehydration at home plus 2 extra' },
           { id: 'return1', text: 'Advise mother when to return immediately' },
           { id: 'fu', text: 'Follow-up in 5 days if not improving', days: 5 },
-        ]),
+        ], ['Reassess the child after 4 hours and select the appropriate plan to continue treatment. Give the mother ORS packets to finish rehydration at home.']),
       );
     } else {
       out.push(
         cls('no-dehydration', 'NO DEHYDRATION', 'green', 'diarrhoea', [
           { id: 'planA', text: 'Give fluid, zinc supplements, and food to treat diarrhoea at home (Plan A)' },
-          { id: 'fluid', text: `Extra fluid after each loose stool: ${doses.planA_fluid(m)}` },
+          { id: 'fluid', text: `Give extra fluid as much as the child will take — ${doses.planA_fluid(m)}` },
+          { id: 'feed', text: 'Continue feeding the child' },
+          { id: 'ors-home', text: 'Teach the mother how to mix and give ORS, and give her 2 packets to use at home' },
           { id: 'zinc', text: 'Give zinc supplements', dose: doses.zinc(m) },
           { id: 'return1', text: 'Advise mother when to return immediately' },
           { id: 'fu', text: 'Follow-up in 5 days if not improving', days: 5 },
@@ -351,7 +354,7 @@ export function classifySickChild(p) {
     if (d.bloodInStool) {
       out.push(
         cls('dysentery', 'DYSENTERY', 'yellow', 'diarrhoea', [
-          { id: 'cipro', text: 'Give ciprofloxacin for 3 days', dose: doses.ciprofloxacin(m) },
+          { id: 'cipro', text: 'Give oral ciprofloxacin (15 mg/kg) two times daily for 3 days', dose: doses.ciprofloxacin(m) },
           { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
         ]),
       );
@@ -364,13 +367,17 @@ export function classifySickChild(p) {
     const risk = f.malariaRisk || 'low';
     const test = f.test || 'notDone';
     const convulsion = dg || !!f.stiffNeck;
-    const paracetamolLine = { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (38.5 °C or above)', dose: doses.paracetamolChild(m) };
+    const paracetamolLine = {
+      id: 'para-now',
+      text: 'Give paracetamol for high fever (38.5 °C or above): one dose in the clinic now, then every 6 hours until the high fever is gone',
+      dose: doses.paracetamolChild(m),
+    };
 
     if (convulsion) {
       urgent = true;
       out.push(
         cls('very-severe-febrile', 'VERY SEVERE FEBRILE DISEASE', 'pink', 'fever', [
-          { id: 'artesunate', text: 'Give first dose of artesunate or quinine for severe malaria', when: risk !== 'none', dose: doses.artesunateSupp(m) },
+          { id: 'artesunate', text: 'Give the first dose of artesunate (rectal suppository or IM) or quinine for severe malaria, then refer urgently', when: risk !== 'none', dose: doses.artesunateSupp(m) },
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
           { id: 'sugar', text: 'Treat the child to prevent low blood sugar' },
           paracetamolLine,
@@ -392,7 +399,9 @@ export function classifySickChild(p) {
     } else if (test === 'positive' || (test === 'notDone' && (risk === 'high' || !f.otherBacterialCause))) {
       out.push(
         cls('malaria', 'MALARIA', 'yellow', 'fever', [
-          { id: 'al', text: 'Give recommended first line oral antimalarial', dose: { al: doses.artemetherLumefantrine(kg) } },
+          { id: 'al', text: 'Give the first dose of the first-line oral antimalarial in the clinic and observe for one hour; repeat the dose if the child vomits within an hour', dose: { al: doses.artemetherLumefantrine(kg) } },
+          { id: 'al2', text: 'Give the second dose at home after 8 hours, then twice daily for two more days' },
+          { id: 'al3', text: 'Give it with food' },
           paracetamolLine,
           { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for an identified bacterial cause of fever' },
           { id: 'return1', text: 'Advise mother when to return immediately' },
@@ -421,7 +430,7 @@ export function classifySickChild(p) {
       urgent = true;
       out.push(
         cls('complicated-measles', 'SEVERE COMPLICATED MEASLES', 'pink', 'measles', [
-          { id: 'vitA', text: 'Give Vitamin A treatment', dose: doses.vitaminA(m) },
+          { id: 'vitA', text: 'Give one dose of Vitamin A now, and record it on the child\'s card', dose: doses.vitaminA(m) },
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
           { id: 'eye', text: 'If clouding of the cornea or pus draining from the eye, apply tetracycline eye ointment' },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
@@ -455,7 +464,7 @@ export function classifySickChild(p) {
       out.push(
         cls('mastoiditis', 'MASTOIDITIS', 'pink', 'ear problem', [
           { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
-          { id: 'para', text: 'Give first dose of paracetamol for pain', dose: doses.paracetamolChild(m) },
+          { id: 'para', text: 'Give first dose of paracetamol for pain, then every 6 hours until the pain is gone', dose: doses.paracetamolChild(m) },
           { id: 'refer', text: 'Refer URGENTLY to hospital' },
         ]),
       );
@@ -470,8 +479,8 @@ export function classifySickChild(p) {
     } else if ((e.discharge && (e.dischargeDays || 0) < 14) || e.pain) {
       out.push(
         cls('acute-ear', 'ACUTE EAR INFECTION', 'yellow', 'ear problem', [
-          { id: 'abx', text: 'Give an antibiotic for 5 days', dose: { amox: doses.amoxicillinChild(m, kg) } },
-          { id: 'para', text: 'Give paracetamol for pain', dose: doses.paracetamolChild(m) },
+          { id: 'abx', text: 'Give an antibiotic for 5 days — first-line for ear infection: oral amoxicillin', dose: { amox: doses.amoxicillinChild(m, kg) } },
+          { id: 'para', text: 'Give paracetamol for pain, every 6 hours until the pain is gone', dose: doses.paracetamolChild(m) },
           { id: 'wick', text: 'Dry the ear by wicking' },
           { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
         ]),
@@ -495,8 +504,8 @@ export function classifySickChild(p) {
   } else if (pallor === 'some') {
     out.push(
       cls('anaemia', 'ANAEMIA', 'yellow', 'anaemia', [
-        { id: 'iron', text: 'Give iron', dose: doses.iron(m) },
-        { id: 'meb', text: 'Give mebendazole if the child is 1 year or older and has not had a dose in the previous 6 months', when: m >= 12 },
+        { id: 'iron', text: 'Give iron, one dose daily for 14 days', dose: doses.iron(m) },
+        { id: 'meb', text: 'Give mebendazole 500 mg as a single dose in clinic, if the child is 1 year or older and has not had a dose in the previous 6 months', when: m >= 12, dose: { dose: '500 mg single dose' } },
         { id: 'return1', text: 'Advise mother when to return immediately' },
         { id: 'fu14', text: 'Follow-up in 14 days', days: 14 },
       ], [
@@ -637,7 +646,7 @@ export function classifyYoungInfant(p) {
     urgent = true;
     out.push(
       cls('very-severe-disease-infant', 'VERY SEVERE DISEASE', 'pink', 'very severe disease', [
-        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics', dose: doses.imAmpGentInfant(kg, p.ageDays) },
+        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: doses.imAmpGentInfant(kg, p.ageDays) },
         { id: 'sugar', text: 'Treat to prevent low blood sugar' },
         { id: 'refer', text: 'Refer URGENTLY to hospital' },
         { id: 'warm', text: 'Advise mother how to keep the infant warm on the way to the hospital' },
@@ -706,7 +715,7 @@ export function classifyYoungInfant(p) {
           { id: 'planC', text: 'If the infant has no other severe classification: give fluid for severe dehydration (Plan C)' },
           { id: 'refer', text: 'If the infant also has another severe classification: refer URGENTLY to hospital with mother giving frequent sips of ORS on the way' },
           { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
-        ]),
+        ], ['Plan C: Ringer\'s lactate (or normal saline) 100 ml/kg — under 12 months: 30 ml/kg in 1 hour then 70 ml/kg in 5 hours; 12 months to 5 years: 30 ml/kg in 30 minutes then 70 ml/kg in 2½ hours. Repeat the first dose once if the radial pulse is still very weak. Reassess every 1–2 hours.']),
       );
     } else if (dz === 'some') {
       out.push(
