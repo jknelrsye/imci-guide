@@ -90,7 +90,7 @@ export const doses = {
         tail.note = `The chart's ${mg} mg is above the 40 mg/kg/dose target at this weight (${Math.round(perKg)} mg/kg/dose). If syrup is available, ${targetMl} ml (${targetDoseMg} mg) twice daily is the weight-based dose.`;
       }
       if (!inAgeBand) {
-        tail.warning = `Weight places this child in the ${r.rowAge} band, but the recorded age is ${ageText(m)}. Check the weight and the scale unit (lb or kg) before prescribing.`;
+        tail.warning = `The weight puts this child in the ${r.rowAge} row while the age band is ${ageText(m)}; the weight-based dose is shown. Confirm the weight if this is unexpected.`;
       }
     }
     if (syrupFirst) {
@@ -348,7 +348,6 @@ export function classifySickChild(p) {
         cls('pneumonia', 'PNEUMONIA', 'yellow', 'cough or difficult breathing', [
           { id: 'amox', text: 'Give oral amoxicillin (first-line antibiotic) two times daily for 5 days', dose: doses.amoxicillinChild(m, kg) },
           { id: 'wheeze', text: 'If wheezing (or it disappeared after a rapidly acting bronchodilator), give an inhaled bronchodilator for 5 days', when: !!c.wheezing },
-          { id: 'hiv-indrawing', text: 'If chest indrawing in an HIV-exposed or HIV-infected child, give first dose of amoxicillin and refer', when: indrawing },
           { id: 'soothe', text: 'Soothe the throat and relieve the cough with a safe remedy' },
           { id: 'tb', text: 'If coughing for more than 14 days or recurrent wheeze, refer for possible TB or asthma assessment', when: (c.days || 0) >= 14 || !!c.recurrentWheeze },
           { id: 'return1', text: 'Advise mother when to return immediately' },
@@ -654,7 +653,7 @@ export function classifySickChild(p) {
     } else {
       out.push(
         cls('uncomplicated-sam', 'UNCOMPLICATED SEVERE ACUTE MALNUTRITION', 'yellow', 'malnutrition', [
-          { id: 'amox-sam', text: 'Give oral antibiotics for 5 days', dose: doses.amoxicillinChild(m, kg) },
+          { id: 'amox-sam', text: 'Give oral antibiotics for 5 days (amoxicillin is first-line)', dose: doses.amoxicillinChild(m, kg) },
           { id: 'rutf', text: 'Give ready-to-use therapeutic food for a child aged 6 months or more', when: m >= 6, dose: doses.rutf(kg) },
           { id: 'counsel-feed', text: 'Counsel the mother on how to feed the child' },
           { id: 'tb', text: 'Assess for possible TB infection' },

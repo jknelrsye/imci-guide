@@ -3,10 +3,11 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Offline IMCI chart guide — WHO Chart Booklet, March 2014",
+  "description": "Offline IMCI chart guide \u2014 WHO Chart Booklet, March 2014",
   "scripts": {
     "start": "node server.js 8099",
     "test": "node --test tests/engine.test.js",
-    "verify": "node --test tests/engine.test.js && node scripts/selfcheck.js"
+    "verify": "node --test tests/engine.test.js && node scripts/selfcheck.js && node scripts/simulate.js",
+    "simulate": "node scripts/simulate.js"
   }
 }

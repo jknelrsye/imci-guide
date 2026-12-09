@@ -1,0 +1,24 @@
+ID   CASE                                      DIAGNOSIS                                   COLOUR  FU  RESULT
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+C01  2 mo, convulsing now                      VERY SEVERE DISEASE                         pink    30  PASS
+C02  3 mo, cough, RR 58                        PNEUMONIA                                   yellow  3   PASS
+C03  8 mo, cough, RR 44 (below 50)             COUGH OR COLD                               green   5   PASS
+C04  15 mo, cough with stridor                 SEVERE PNEUMONIA OR VERY SEVERE DISEASE     pink    30  PASS
+C05  30 mo, cough, RR 38 (below 40)            COUGH OR COLD                               green   5   PASS
+C06  12 mo, 9.4 kg, cough, RR 41               PNEUMONIA                                   yellow  3   PASS
+C07  10 mo, diarrhoea, some dehydration        SOME DEHYDRATION                            yellow  5   PASS
+C08  6 mo, diarrhoea, severe dehydration       SEVERE DEHYDRATION                          pink    30  PASS
+C09  24 mo, diarrhoea 15 days, no dehydration  PERSISTENT DIARRHOEA                        yellow  5   PASS
+C10  36 mo, bloody diarrhoea                   DYSENTERY                                   yellow  3   PASS
+C11  18 mo, fever, high risk, RDT positive     MALARIA                                     yellow  3   PASS
+C12  20 mo, fever, low risk, RDT negative      FEVER: NO MALARIA                           green   3   PASS
+C13  9 mo, fever + stiff neck                  VERY SEVERE FEBRILE DISEASE                 pink    30  PASS
+C14  12 mo, measles with mouth ulcers          FEVER + MEASLES WITH EYE OR MOUTH COMPLICATIyellow  2   PASS
+C15  48 mo, ear discharge 20 days              CHRONIC EAR INFECTION                       yellow  5   PASS
+C16  24 mo, tender swelling behind the ear     MASTOIDITIS                                 pink    30  PASS
+C17  18 mo, MUAC 108, appetite passes          UNCOMPLICATED SEVERE ACUTE MALNUTRITION     yellow  7   PASS
+C18  18 mo, MUAC 108 + pneumonia with indrawingPNEUMONIA + COMPLICATED SEVERE ACUTE MALNUTRpink    3   PASS
+C19  36 mo, severe palmar pallor               SEVERE ANAEMIA                              pink    30  PASS
+C20  1 mo infant, RR 62                        VERY SEVERE DISEASE                         pink    14  PASS
+──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+20/20 passed

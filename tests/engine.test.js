@@ -650,7 +650,8 @@ test('p.12 a weight that contradicts the age band is called out, not silently do
   const d = doses.amoxicillinChild(6, 13.2);
   assert.equal(d.rowAge, '12 months up to 3 years');
   assert.equal(d.childAge, '2 months up to 12 months');
-  assert.match(d.warning, /check the weight/i);
+  assert.match(d.warning, /weight puts this child in the 12 months/i);
+  assert.match(d.warning, /Confirm the weight/i);
 });
 
 test('p.12 the child age and the dose band agree when the weight fits', () => {

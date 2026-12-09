@@ -1,0 +1,182 @@
+[
+  {
+    "id": "C01",
+    "title": "2 mo, convulsing now",
+    "dx": "VERY SEVERE DISEASE",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C02",
+    "title": "3 mo, cough, RR 58",
+    "dx": "PNEUMONIA",
+    "colour": "yellow",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C03",
+    "title": "8 mo, cough, RR 44 (below 50)",
+    "dx": "COUGH OR COLD",
+    "colour": "green",
+    "followUp": 5,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C04",
+    "title": "15 mo, cough with stridor",
+    "dx": "SEVERE PNEUMONIA OR VERY SEVERE DISEASE",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C05",
+    "title": "30 mo, cough, RR 38 (below 40)",
+    "dx": "COUGH OR COLD",
+    "colour": "green",
+    "followUp": 5,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C06",
+    "title": "12 mo, 9.4 kg, cough, RR 41",
+    "dx": "PNEUMONIA",
+    "colour": "yellow",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C07",
+    "title": "10 mo, diarrhoea, some dehydration",
+    "dx": "SOME DEHYDRATION",
+    "colour": "yellow",
+    "followUp": 5,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C08",
+    "title": "6 mo, diarrhoea, severe dehydration",
+    "dx": "SEVERE DEHYDRATION",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C09",
+    "title": "24 mo, diarrhoea 15 days, no dehydration",
+    "dx": "PERSISTENT DIARRHOEA",
+    "colour": "yellow",
+    "followUp": 5,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C10",
+    "title": "36 mo, bloody diarrhoea",
+    "dx": "DYSENTERY",
+    "colour": "yellow",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C11",
+    "title": "18 mo, fever, high risk, RDT positive",
+    "dx": "MALARIA",
+    "colour": "yellow",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C12",
+    "title": "20 mo, fever, low risk, RDT negative",
+    "dx": "FEVER: NO MALARIA",
+    "colour": "green",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C13",
+    "title": "9 mo, fever + stiff neck",
+    "dx": "VERY SEVERE FEBRILE DISEASE",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C14",
+    "title": "12 mo, measles with mouth ulcers",
+    "dx": "FEVER + MEASLES WITH EYE OR MOUTH COMPLICATIONS",
+    "colour": "yellow",
+    "followUp": 2,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C15",
+    "title": "48 mo, ear discharge 20 days",
+    "dx": "CHRONIC EAR INFECTION",
+    "colour": "yellow",
+    "followUp": 5,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C16",
+    "title": "24 mo, tender swelling behind the ear",
+    "dx": "MASTOIDITIS",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C17",
+    "title": "18 mo, MUAC 108, appetite passes",
+    "dx": "UNCOMPLICATED SEVERE ACUTE MALNUTRITION",
+    "colour": "yellow",
+    "followUp": 7,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C18",
+    "title": "18 mo, MUAC 108 + pneumonia with indrawing",
+    "dx": "PNEUMONIA + COMPLICATED SEVERE ACUTE MALNUTRITION",
+    "colour": "pink",
+    "followUp": 3,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C19",
+    "title": "36 mo, severe palmar pallor",
+    "dx": "SEVERE ANAEMIA",
+    "colour": "pink",
+    "followUp": 30,
+    "ok": true,
+    "problems": []
+  },
+  {
+    "id": "C20",
+    "title": "1 mo infant, RR 62",
+    "dx": "VERY SEVERE DISEASE",
+    "colour": "pink",
+    "followUp": 14,
+    "ok": true,
+    "problems": []
+  }
+]
