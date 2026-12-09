@@ -1,0 +1,92 @@
+# IMCI Guide
+
+A mobile-first, offline-capable web app that replaces page-flipping through the WHO
+**Integrated Management of Childhood Illness — Chart Booklet (March 2014)** with a guided
+flow: assess → classify → treat.
+
+No build step, no dependencies, no patient data.
+
+```
+node server.js 8099        # http://localhost:8099
+npm test                   # 84 accuracy tests against the booklet
+npm run verify             # tests + 540 generated invariant cases
+```
+
+## What it does
+
+- **Two routes.** Sick child 2 months – 5 years, and sick young infant up to 2 months,
+  exactly as the two chart sets are separated in the booklet.
+- **Assessment in order.** General danger signs (child) or very severe disease (infant),
+  then cough/difficult breathing, diarrhoea, fever, ear problem, malnutrition, anaemia,
+  HIV, immunization, feeding.
+- **Live classification.** Dehydration and malnutrition update as signs are entered, so the
+  health worker sees "2 severe signs" while still examining.
+- **Colour-coded result.** Pink = refer urgently, yellow = treat now, green = home care,
+  with every matching classification listed together (diarrhoea can produce dehydration,
+  persistent diarrhoea and dysentery at once).
+- **Doses computed from age and weight** — amoxicillin, ciprofloxacin, paracetamol, zinc,
+  ORS Plan A/B/C volumes, vitamin A, iron, RUTF packets, artemether-lumefantrine,
+  rectal artesunate, IM ampicillin/gentamicin (child and infant tables), diazepam,
+  cotrimoxazole, nevirapine/zidovudine.
+- **Follow-up interval** is the earliest one among the classifications, with the
+  "return immediately" list for the route.
+- **Reference tab** with fast-breathing cut-offs, danger signs, dehydration rules,
+  Plans A/B/C, malnutrition thresholds, vitamin A and mebendazole.
+
+## Offline
+
+- A service worker caches the whole app (≈60 KB) after the first load.
+- Network-first, cache fallback: an update lands on the next load when online, and the app
+  still opens with no connection.
+- Installable to the home screen (manifest + maskable icons). On Android Chrome the
+  install prompt appears after the second visit; on iOS use Share → Add to Home Screen.
+
+**Service workers require a secure context.** `http://localhost` counts as secure; a LAN
+address such as `http://192.168.1.15:8099` does **not**, so open the app over HTTPS (tunnel
+or hosting) if you want the phone to keep it offline after the tab is closed.
+
+## Accuracy
+
+Every rule and dose in `assets/engine.js` was transcribed from the chart booklet pages
+cited in the code. Verification is mechanical, not eyeballed:
+
+- `tests/engine.test.js` — 84 assertions, one per rule, each named with its booklet page:
+  danger signs, the 50/40/60 breath cut-offs, stridor vs chest indrawing, the wheeze
+  bronchodilator trial, two-sign dehydration, persistent diarrhoea and dysentery,
+  malaria risk and test branches, every measles branch, mastoiditis/acute/chronic ear,
+  SAM/MAM thresholds and the appetite test, anaemia, the four HIV outcomes, young-infant
+  severe disease, jaundice, feeding, and dose-table spot checks at band edges.
+- `scripts/selfcheck.js` — 540 generated cases sweeping age, danger signs, fast breathing,
+  blood in stool, pallor and infant sickness. It asserts structural invariants: colour
+  codes valid, no duplicate classifications, every pink classification sets
+  `urgentReferral`, follow-up is a positive integer, no inapplicable action survives, every
+  dose table answers for every age band, and every precached asset exists on disk.
+
+Both suites are green. Re-run them after any edit — the UI reads the same module the tests
+import, so a passing test is the code path the app actually executes.
+
+## Deliberate limits
+
+- This is decision support for a trained health worker, not a diagnosis engine. The
+  booklet's charts assume the user has been trained in IMCI.
+- National adaptations win. Cholera antibiotics, second-line dysentery drugs, malaria
+  first-line, and the HIV/ART regimens are programme-specific; the app names the drug
+  class and leaves the local choice to the facility where the booklet leaves it blank.
+- Follow-up visits are summarised as an interval plus the "return immediately" list. The
+  booklet's per-classification follow-up tables (pp. 30–33) are not yet a separate flow.
+- The skin-problem annex and the ART initiation/follow-up recording forms are not
+  included.
+
+## Files
+
+```
+index.html              app shell
+assets/app.css          mobile UI, dark-mode aware
+assets/app.js           wizard, result rendering, reference
+assets/engine.js        pure classification + dosing (shared with tests)
+sw.js                   offline cache
+manifest.webmanifest    install metadata
+server.js               zero-dependency static server
+scripts/selfcheck.js    generated-case invariants
+tests/engine.test.js    booklet accuracy tests
+```

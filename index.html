@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1">
+<meta name="theme-color" content="#0b5f45">
+<meta name="description" content="Offline IMCI chart guide: assess, classify and treat the sick child and sick young infant.">
+<title>IMCI Guide</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="stylesheet" href="assets/app.css">
+</head>
+<body>
+<header>
+  <div class="hrow">
+    <button class="hbtn" id="back" aria-label="Back" disabled>←</button>
+    <div class="htitle">
+      <span class="kicker" id="kicker">IMCI · WHO 2014</span>
+      <h1 id="title">IMCI Guide</h1>
+    </div>
+    <button class="hbtn" id="home" aria-label="Start over">⌂</button>
+  </div>
+  <div class="prog"><i id="bar" style="width:0%"></i></div>
+</header>
+
+<main id="screen" aria-live="polite"></main>
+
+<footer id="foot" hidden>
+  <button class="btn" id="next">Continue</button>
+</footer>
+
+<script type="module" src="assets/app.js"></script>
+</body>
+</html>

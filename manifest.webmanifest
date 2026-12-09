@@ -1,0 +1,18 @@
+{
+  "name": "IMCI Guide — sick child and young infant",
+  "short_name": "IMCI",
+  "description": "Offline WHO IMCI chart guide: assess, classify and treat the sick child and the sick young infant.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#eef2ef",
+  "theme_color": "#0b5f45",
+  "categories": ["medical", "health", "productivity"],
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

@@ -1,0 +1,828 @@
+/**
+ * IMCI decision engine — WHO "Integrated Management of Childhood Illness:
+ * Chart Booklet", March 2014 (ISBN 978 92 4 150682 3).
+ *
+ * Pure functions only: no DOM, no storage, no network. Shared by the app and
+ * by the automated test suite so that what is tested is exactly what runs.
+ */
+
+export const COLORS = {
+  pink: { key: 'pink', label: 'Urgent referral', css: 'pink' },
+  yellow: { key: 'yellow', label: 'Treat at facility', css: 'yellow' },
+  green: { key: 'green', label: 'Home care', css: 'green' },
+};
+
+export const FAST_BREATHING = (ageMonths) => (ageMonths < 12 ? 50 : 40);
+
+export function anyDangerSigns(d = {}) {
+  return !!(d.unableToDrink || d.lethargic || d.vomitsEverything || d.convulsions || d.convulsingNow);
+}
+
+/* ------------------------------------------------------------------ */
+/* Dosing tables — transcribed from the booklet, pages 12–19, 28–29    */
+/* ------------------------------------------------------------------ */
+
+const ageText = (m) => {
+  if (m < 1) return 'Birth up to 1 month';
+  if (m < 2) return '1 month up to 2 months';
+  if (m < 12) return '2 months up to 12 months';
+  if (m < 36) return '12 months up to 3 years';
+  return '3 years up to 5 years';
+};
+
+export const doses = {
+  /** Oral amoxicillin, twice daily for 5 days. Child chart (p.12).
+   *  The booklet says "age or weight". Weight wins when it is known, because a
+   *  wasted child's age band would otherwise over-dose or under-dose. */
+  amoxicillinChild(m, kg) {
+    const band = typeof kg === 'number' ? (kg < 10 ? 0 : kg < 14 ? 1 : 2) : m < 12 ? 0 : m < 36 ? 1 : 2;
+    const rows = [
+      { age: '2 months up to 12 months', kg: '4 – <10 kg', tabs: '1 tablet (250 mg)', syrup: '5 ml' },
+      { age: '12 months up to 3 years', kg: '10 – <14 kg', tabs: '2 tablets (250 mg)', syrup: '10 ml' },
+      { age: '3 years up to 5 years', kg: '14 – 19 kg', tabs: '3 tablets (250 mg)', syrup: '15 ml' },
+    ];
+    return { ...rows[band], age: ageText(m), basis: typeof kg === 'number' ? 'weight' : 'age' };
+  },
+  /** Oral amoxicillin for the young infant, twice daily for 5 days (p.28). */
+  amoxicillinInfant(m) {
+    if (m < 1) return { age: 'Birth up to 1 month', kg: '< 4 kg', tabs: '1/4 tablet (250 mg)', syrup: '2.5 ml (125 mg/5 ml)' };
+    return { age: '1 month up to 2 months', kg: '4 – <6 kg', tabs: '1/2 tablet (250 mg)', syrup: '5 ml (125 mg/5 ml)' };
+  },
+  /** Ciprofloxacin for dysentery, twice daily for 3 days (p.12). */
+  ciprofloxacin(m) {
+    if (m < 6) return { age: 'Less than 6 months', tab250: '1/2 tablet', tab500: '1/4 tablet' };
+    return { age: '6 months up to 5 years', tab250: '1 tablet', tab500: '1/2 tablet' };
+  },
+  /** Paracetamol for high fever (≥38.5 °C) or ear pain, every 6 hours (p.13). */
+  paracetamolChild(m) {
+    if (m < 36) return { age: '2 months up to 3 years (4 – <14 kg)', tab100: '1 tablet', tab500: '1/4 tablet' };
+    return { age: '3 years up to 5 years (14 – <19 kg)', tab100: '1 1/2 tablets', tab500: '1/2 tablet' };
+  },
+  paracetamolInfant() {
+    return { age: 'Young infant (4 – <6 kg)', tab100: '—', syrup120: '2 ml', syrup: 'Paracetamol syrup 120 mg/5 ml' };
+  },
+  /** Zinc 20 mg, daily for 14 days (Plan A, p.20). */
+  zinc(m) {
+    return m < 6
+      ? { dose: '1/2 tablet (10 mg) once daily for 14 days', note: 'Dissolve in expressed breast milk, ORS or clean water.' }
+      : { dose: '1 tablet (20 mg) once daily for 14 days', note: 'Tablet can be chewed or dissolved in a little water.' };
+  },
+  /** Vitamin A (p.16). */
+  vitaminA(m) {
+    return m < 12 ? { dose: '100 000 IU', age: '6 up to 12 months' } : { dose: '200 000 IU', age: 'One year and older' };
+  },
+  /** Iron, one dose daily for 14 days (p.14). */
+  iron(m) {
+    if (m < 4) return { age: '2 up to 4 months (4 – <6 kg)', dose: '1.00 ml iron syrup (< 1/4 tsp)' };
+    if (m < 12) return { age: '4 up to 12 months (6 – <10 kg)', dose: '1.25 ml iron syrup (1/4 tsp)' };
+    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', dose: '1/2 iron/folic acid tablet daily, or 2.00 ml syrup' };
+    return { age: '3 years up to 5 years (14 – 19 kg)', dose: '1/2 iron/folic acid tablet daily, or 2.5 ml syrup' };
+  },
+  /** Plan B ORS volume over the first 4 hours (p.19). */
+  planB_ors(kg) {
+    if (!kg) return '200 – 450 ml (age up to 4 months)';
+    if (kg < 6) return '200 – 450 ml';
+    if (kg < 10) return '450 – 800 ml';
+    if (kg < 12) return '800 – 960 ml';
+    return '960 – 1600 ml';
+  },
+  /** Plan A extra fluid after each loose stool (p.20). */
+  planA_fluid(m) {
+    return m < 24 ? '50 – 100 ml after each loose stool' : '100 – 200 ml after each loose stool';
+  },
+  /** RUTF for severe acute malnutrition (p.21). */
+  rutf(kg) {
+    if (!kg) return null;
+    if (kg < 5) return { packets: '2.0', week: '14' };
+    if (kg < 7) return { packets: '2.5', week: '18' };
+    if (kg < 8.5) return { packets: '3.0', week: '21' };
+    if (kg < 9.5) return { packets: '3.5', week: '25' };
+    if (kg < 10.5) return { packets: '4.0', week: '28' };
+    if (kg < 12) return { packets: '4.5', week: '32' };
+    return { packets: '5.0', week: '35' };
+  },
+  /** Artemether-lumefantrine, twice daily for 3 days (p.13). */
+  artemetherLumefantrine(kg) {
+    if (!kg) return 'Weight needed: 1 tablet per dose for 5 – <14 kg, 2 tablets for 14 – 19 kg';
+    if (kg < 10) return '1 tablet per dose (5 – <10 kg)';
+    if (kg < 14) return '1 tablet per dose (10 – <14 kg)';
+    return '2 tablets per dose (14 – <19 kg)';
+  },
+  /** Rectal artesunate suppository, pre-referral (p.17). */
+  artesunateSupp(m) {
+    if (m < 4) return '1 × 50 mg suppository';
+    if (m < 12) return '2 × 50 mg suppositories';
+    if (m < 24) return '2 × 50 mg or 1 × 200 mg suppository';
+    return '3 × 50 mg or 1 × 200 mg suppository';
+  },
+  /** IM ampicillin + gentamicin for the referred child (p.17). */
+  imAmpGentChild(m) {
+    if (m < 4) return { age: '2 up to 4 months (4 – <6 kg)', amp: '1 ml', gent: '0.5 – 1.0 ml' };
+    if (m < 12) return { age: '4 up to 12 months (6 – <10 kg)', amp: '2 ml', gent: '1.1 – 1.8 ml' };
+    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', amp: '3 ml', gent: '1.9 – 2.7 ml' };
+    return { age: '3 years up to 5 years (14 – 19 kg)', amp: '5 ml', gent: '2.8 – 3.5 ml' };
+  },
+  /** IM ampicillin + gentamicin for the young infant (p.27). */
+  imAmpGentInfant(kg, ageDays) {
+    const rows = [
+      [1, 1.5, '0.4', '0.6', '0.9'],
+      [1.5, 2, '0.5', '0.9', '1.3'],
+      [2, 2.5, '0.7', '1.1', '1.7'],
+      [2.5, 3, '0.8', '1.4', '2.0'],
+      [3, 3.5, '1.0', '1.6', '2.4'],
+      [3.5, 4, '1.1', '1.9', '2.8'],
+      [4, 4.5, '1.3', '2.1', '3.2'],
+    ];
+    const r = rows.find((x) => kg >= x[0] && kg < x[1]) || rows[rows.length - 1];
+    const gent = ageDays != null && ageDays < 7 ? r[3] : r[4];
+    return {
+      age: `${r[0]} – <${r[1]} kg`,
+      amp: `${r[2]} ml`,
+      gent: `${gent} ml`,
+      gentNote: ageDays != null && ageDays < 7 ? '5 mg/kg (age < 7 days)' : '7.5 mg/kg (age ≥ 7 days)',
+    };
+  },
+  /** Diazepam per rectum to stop convulsions (p.17). */
+  diazepam(m) {
+    if (m < 6) return { age: '2 up to 6 months (5 – 7 kg)', volume: '0.5 ml' };
+    if (m < 12) return { age: '6 up to 12 months (7 – <10 kg)', volume: '1.0 ml' };
+    if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', volume: '1.5 ml' };
+    return { age: '3 years up to 5 years (14 – 19 kg)', volume: '2.0 ml' };
+  },
+  /** Cotrimoxazole prophylaxis (p.12). */
+  cotrimoxazole(m) {
+    if (m < 6) return { age: 'Less than 6 months', syrup: '2.5 ml', paedTab: '1 tablet (20/100 mg)', adultTab: '—' };
+    return { age: '6 months up to 5 years', syrup: '5 ml', paedTab: '2 tablets (20/100 mg)', adultTab: '1/2 tablet (80/400 mg)' };
+  },
+  /** Nevirapine / zidovudine PMTCT prophylaxis (p.29). */
+  nvp(birthWeightG, ageWeeks) {
+    if (ageWeeks != null && ageWeeks > 6) return { drug: 'Nevirapine', dose: '20 mg once daily' };
+    if (birthWeightG != null && birthWeightG < 2500) return { drug: 'Nevirapine or zidovudine', dose: '10 mg once daily' };
+    return { drug: 'Nevirapine or zidovudine', dose: '15 mg once daily' };
+  },
+};
+
+/* ------------------------------------------------------------------ */
+/* Classification helpers                                              */
+/* ------------------------------------------------------------------ */
+
+const cls = (id, label, color, group, actions = [], note = '') => ({ id, label, color, group, actions, note });
+
+function dehydration(a) {
+  const condition = a.condition || 'normal';
+  const drinking = a.drinking || 'normal';
+  const pinch = a.skinPinch || 'normal';
+  const severeSigns = [
+    condition === 'lethargic',
+    !!a.sunkenEyes,
+    drinking === 'notAble' || drinking === 'poorly',
+    pinch === 'verySlow',
+  ].filter(Boolean).length;
+  const someSigns = [
+    condition === 'restless',
+    !!a.sunkenEyes,
+    drinking === 'eagerly',
+    pinch === 'slow',
+  ].filter(Boolean).length;
+  if (severeSigns >= 2) return 'severe';
+  if (someSigns >= 2) return 'some';
+  return 'none';
+}
+
+/* ------------------------------------------------------------------ */
+/* SICK CHILD — 2 months up to 5 years                                 */
+/* ------------------------------------------------------------------ */
+
+export function classifySickChild(p) {
+  const m = p.ageMonths;
+  const kg = p.weightKg;
+  const dg = anyDangerSigns(p.danger);
+  const out = [];
+  let urgent = false;
+
+  /* ---- General danger sign ---------------------------------------- */
+  if (dg) {
+    urgent = true;
+    out.push(
+      cls('very-severe-disease', 'VERY SEVERE DISEASE', 'pink', 'general danger sign', [
+        { id: 'diazepam', text: 'Give diazepam if convulsing now', dose: doses.diazepam(m) },
+        { id: 'sugar', text: 'Treat to prevent low blood sugar (breastfeed, or 30–50 ml milk/sugar water)' },
+        { id: 'warm', text: 'Keep the child warm' },
+        { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        { id: 'abx', text: 'Give first dose of an appropriate antibiotic before referral', dose: doses.imAmpGentChild(m) },
+      ]),
+    );
+  }
+
+  /* ---- Cough or difficult breathing ------------------------------- */
+  const c = p.cough || {};
+  if (c.present) {
+    const threshold = FAST_BREATHING(m);
+    const fast = typeof c.breaths === 'number' && c.breaths >= threshold;
+    let indrawing = !!c.chestIndrawing;
+    const stridor = !!c.stridor;
+    let respSigns = fast || indrawing;
+
+    // Wheeze with fast breathing / chest indrawing: reassess after a
+    // rapid-acting inhaled bronchodilator trial (up to 3 doses).
+    let wheezeTrial = null;
+    if (c.wheezing && respSigns) {
+      wheezeTrial = c.wheezeAfterTrial || 'unknown';
+      if (wheezeTrial === 'resolved') respSigns = false;
+    }
+
+    if (dg || stridor) {
+      urgent = true;
+      out.push(
+        cls('severe-pneumonia', 'SEVERE PNEUMONIA OR VERY SEVERE DISEASE', 'pink', 'cough or difficult breathing', [
+          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        ]),
+      );
+    } else if (respSigns) {
+      out.push(
+        cls('pneumonia', 'PNEUMONIA', 'yellow', 'cough or difficult breathing', [
+          { id: 'amox', text: 'Oral amoxicillin, twice daily for 5 days', dose: doses.amoxicillinChild(m, kg) },
+          { id: 'amox-3d', text: 'Alternative in low HIV settings: 3 days of amoxicillin may be used for fast breathing without chest indrawing', when: !c.chestIndrawing },
+          { id: 'wheeze', text: 'If wheezing: inhaled bronchodilator for 5 days (spacer)', when: !!c.wheezing },
+          { id: 'soothe', text: 'Soothe the throat and relieve the cough with a safe remedy' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('cough-cold', 'COUGH OR COLD', 'green', 'cough or difficult breathing', [
+          { id: 'wheeze', text: 'If wheezing: inhaled bronchodilator for 5 days (spacer)', when: !!c.wheezing },
+          { id: 'soothe', text: 'Soothe the throat and relieve the cough with a safe remedy' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu', text: 'Follow-up in 5 days if not improving', days: 5 },
+        ]),
+      );
+    }
+
+    if (typeof c.spo2 === 'number' && c.spo2 < 90) {
+      urgent = true;
+      out.push(
+        cls('hypoxaemia', 'OXYGEN SATURATION BELOW 90%', 'pink', 'cough or difficult breathing', [
+          { id: 'refer', text: 'Give oxygen if available and refer URGENTLY to hospital' },
+        ]),
+      );
+    }
+    if ((c.days || 0) >= 14 || c.recurrentWheeze) {
+      out.push(
+        cls('tb-asthma', 'REFER FOR TB OR ASTHMA ASSESSMENT', 'yellow', 'cough or difficult breathing', [
+          { id: 'refer-tb', text: 'Cough for more than 14 days or recurrent wheeze: refer for TB or asthma assessment' },
+        ]),
+      );
+    }
+  }
+
+  /* ---- Diarrhoea --------------------------------------------------- */
+  const d = p.diarrhoea || {};
+  if (d.present) {
+    const dz = dehydration(d);
+    if (dz === 'severe') {
+      urgent = true;
+      out.push(
+        cls('severe-dehydration', 'SEVERE DEHYDRATION', 'pink', 'diarrhoea', [
+          { id: 'planC', text: 'Give fluid for severe dehydration (Plan C)' },
+          { id: 'refer', text: 'If the child has another severe classification: refer URGENTLY with mother giving frequent sips of ORS on the way', when: d.otherSevere !== false },
+          { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
+          { id: 'cholera', text: 'If 2 years or older and cholera is in your area: give an antibiotic for cholera', when: m >= 24 },
+        ]),
+      );
+    } else if (dz === 'some') {
+      out.push(
+        cls('some-dehydration', 'SOME DEHYDRATION', 'yellow', 'diarrhoea', [
+          { id: 'planB', text: `Give fluid, zinc and food for some dehydration (Plan B): ORS ${doses.planB_ors(kg)} over 4 hours`, dose: { ors: doses.planB_ors(kg) } },
+          { id: 'zinc', text: 'Give zinc supplements', dose: doses.zinc(m) },
+          { id: 'refer-other', text: 'If the child also has a severe classification: refer URGENTLY with ORS on the way', when: d.otherSevere !== false },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu', text: 'Follow-up in 5 days if not improving', days: 5 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('no-dehydration', 'NO DEHYDRATION', 'green', 'diarrhoea', [
+          { id: 'planA', text: 'Give fluid, zinc and food to treat diarrhoea at home (Plan A)' },
+          { id: 'zinc', text: 'Give zinc supplements', dose: doses.zinc(m) },
+          { id: 'fluid', text: `Extra fluid after each loose stool: ${doses.planA_fluid(m)}`, dose: { volume: doses.planA_fluid(m) } },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu', text: 'Follow-up in 5 days if not improving', days: 5 },
+        ]),
+      );
+    }
+
+    if ((d.days || 0) >= 14) {
+      const severe = dz === 'severe';
+      if (severe) urgent = true;
+      out.push(
+        cls(
+          'persistent-diarrhoea',
+          'PERSISTENT DIARRHOEA',
+          severe ? 'pink' : 'yellow',
+          'diarrhoea',
+          severe
+            ? [
+                { id: 'dehyd', text: 'Treat dehydration before referral unless the child has another severe classification' },
+                { id: 'refer', text: 'Refer to hospital' },
+              ]
+            : [
+                { id: 'feed-pd', text: 'Advise the mother on feeding a child who has persistent diarrhoea' },
+                { id: 'vitA', text: 'Give multivitamins and minerals (including zinc) for 14 days', dose: doses.zinc(m) },
+                { id: 'vitA2', text: 'Give an extra dose of vitamin A', dose: doses.vitaminA(m) },
+                { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
+              ],
+        ),
+      );
+    }
+
+    if (d.bloodInStool) {
+      out.push(
+        cls('dysentery', 'DYSENTERY', 'yellow', 'diarrhoea', [
+          { id: 'cipro', text: 'Give ciprofloxacin, twice daily for 3 days', dose: doses.ciprofloxacin(m) },
+          { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
+        ]),
+      );
+    }
+  }
+
+  /* ---- Fever ------------------------------------------------------- */
+  const f = p.fever || {};
+  if (f.present) {
+    const risk = f.malariaRisk || 'low';
+    const test = f.test || 'notDone';
+    const convulsion = dg || !!f.stiffNeck;
+
+    if (convulsion) {
+      urgent = true;
+      out.push(
+        cls('very-severe-febrile', 'VERY SEVERE FEBRILE DISEASE', 'pink', 'fever', [
+          { id: 'artesunate', text: 'Give first dose of artesunate (rectal or IM) or quinine for severe malaria', when: risk !== 'none', dose: doses.artesunateSupp(m) },
+          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'sugar', text: 'Treat the child to prevent low blood sugar' },
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        ]),
+      );
+    } else if (risk === 'none') {
+      out.push(
+        cls('fever', 'FEVER', 'green', 'fever', [
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for any identified bacterial cause of fever' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu2', text: 'Follow-up in 2 days if fever persists', days: 2 },
+          { id: 'fu7', text: 'If fever is present every day for more than 7 days, refer for assessment' },
+        ]),
+      );
+    } else if (test === 'positive') {
+      out.push(
+        cls('malaria', 'MALARIA', 'yellow', 'fever', [
+          { id: 'al', text: 'Give recommended first-line oral antimalarial (artemether-lumefantrine)', dose: { al: doses.artemetherLumefantrine(kg) } },
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for an identified bacterial cause of fever' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu3', text: 'Follow-up in 3 days if fever persists', days: 3 },
+          { id: 'fu7', text: 'If fever is present every day for more than 7 days, refer for assessment' },
+        ]),
+      );
+    } else if (test === 'negative') {
+      out.push(
+        cls('fever-no-malaria', 'FEVER: NO MALARIA', 'green', 'fever', [
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for an identified bacterial cause of fever' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu3', text: 'Follow-up in 3 days if fever persists', days: 3 },
+          { id: 'fu7', text: 'If fever is present every day for more than 7 days, refer for assessment' },
+        ]),
+      );
+    } else if (risk === 'high' || !f.otherBacterialCause) {
+      // No test available: high risk → MALARIA; low risk with no obvious
+      // cause of fever → MALARIA (booklet footnote, p.5).
+      out.push(
+        cls('malaria', 'MALARIA', 'yellow', 'fever', [
+          { id: 'al', text: 'Give recommended first-line oral antimalarial (artemether-lumefantrine)', dose: { al: doses.artemetherLumefantrine(kg) } },
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for an identified bacterial cause of fever' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu3', text: 'Follow-up in 3 days if fever persists', days: 3 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('fever-no-malaria', 'FEVER: NO MALARIA', 'green', 'fever', [
+          { id: 'para-now', text: 'Give one dose of paracetamol in clinic for high fever (≥38.5 °C)' },
+          { id: 'abx-bact', text: 'Give appropriate antibiotic treatment for an identified bacterial cause of fever' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu3', text: 'Follow-up in 3 days if fever persists', days: 3 },
+        ]),
+      );
+    }
+
+  }
+
+  /* ---- Measles --------------------------------------------------- */
+  if (f.measlesNow || f.measlesWithin3mo) {
+    if (dg || f.cornealClouding || f.deepUlcers) {
+      urgent = true;
+      out.push(
+        cls('complicated-measles', 'SEVERE COMPLICATED MEASLES', 'pink', 'measles', [
+          { id: 'vitA', text: 'Give vitamin A treatment', dose: doses.vitaminA(m) },
+          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'eye', text: 'If clouding of the cornea or pus draining from the eye: apply tetracycline eye ointment' },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        ]),
+      );
+    } else if (f.pusEye || f.mouthUlcers) {
+      out.push(
+        cls('measles-complications', 'MEASLES WITH EYE OR MOUTH COMPLICATIONS', 'yellow', 'measles', [
+          { id: 'vitA', text: 'Give vitamin A treatment', dose: doses.vitaminA(m) },
+          { id: 'eye', text: 'If pus draining from the eye: treat with tetracycline eye ointment', when: !!f.pusEye },
+          { id: 'gv', text: 'If mouth ulcers: treat with gentian violet', when: !!f.mouthUlcers },
+          { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('measles', 'MEASLES', 'green', 'measles', [
+          { id: 'vitA', text: 'Give vitamin A treatment', dose: doses.vitaminA(m) },
+        ]),
+      );
+    }
+  }
+
+  /* ---- Ear problem -------------------------------------------------- */
+  const e = p.ear || {};
+  if (e.present) {
+    if (e.tenderSwelling) {
+      urgent = true;
+      out.push(
+        cls('mastoiditis', 'MASTOIDITIS', 'pink', 'ear problem', [
+          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'para', text: 'Give first dose of paracetamol for pain', dose: doses.paracetamolChild(m) },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        ]),
+      );
+    } else if (e.discharge && (e.dischargeDays || 0) >= 14) {
+      out.push(
+        cls('chronic-ear', 'CHRONIC EAR INFECTION', 'yellow', 'ear problem', [
+          { id: 'wick', text: 'Dry the ear by wicking' },
+          { id: 'drops', text: 'Treat with topical quinolone eardrops for 14 days' },
+          { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
+        ]),
+      );
+    } else if ((e.discharge && (e.dischargeDays || 0) < 14) || e.pain) {
+      out.push(
+        cls('acute-ear', 'ACUTE EAR INFECTION', 'yellow', 'ear problem', [
+          { id: 'abx', text: 'Give an antibiotic for 5 days', dose: { amox: doses.amoxicillinChild(m, kg) } },
+          { id: 'para', text: 'Give paracetamol for pain', dose: doses.paracetamolChild(m) },
+          { id: 'wick', text: 'Dry the ear by wicking' },
+          { id: 'fu', text: 'Follow-up in 5 days', days: 5 },
+        ]),
+      );
+    } else {
+      out.push(cls('no-ear', 'NO EAR INFECTION', 'green', 'ear problem', [{ id: 'none', text: 'No treatment needed' }]));
+    }
+  }
+
+  /* ---- Anaemia ------------------------------------------------------ */
+  const an = p.anaemia || {};
+  const pallor = an.pallor || 'none';
+  if (pallor === 'severe') {
+    urgent = true;
+    out.push(
+      cls('severe-anaemia', 'SEVERE ANAEMIA', 'pink', 'anaemia', [
+        { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        { id: 'sickle', text: 'Assess for sickle cell anaemia if common in your area' },
+      ]),
+    );
+  } else if (pallor === 'some') {
+    out.push(
+      cls('anaemia', 'ANAEMIA', 'yellow', 'anaemia', [
+        { id: 'iron', text: 'Give iron, one dose daily for 14 days', dose: doses.iron(m), when: !(p.nutrition && p.nutrition.samOnRutf) },
+        { id: 'meb', text: 'Give mebendazole if 1 year or older and no dose in the previous 6 months', when: m >= 12 },
+        { id: 'return1', text: 'Advise mother when to return immediately' },
+        { id: 'fu14', text: 'Follow-up in 14 days', days: 14 },
+      ]),
+    );
+  } else {
+    out.push(cls('no-anaemia', 'NO ANAEMIA', 'green', 'anaemia', []));
+  }
+
+  /* ---- HIV ---------------------------------------------------------- */
+  const h = p.hiv || {};
+  const hiv = classifyHiv(h, m, false);
+  if (hiv) out.push(hiv);
+
+  /* ---- Acute malnutrition (last: needs other severe classifications) */
+  const n = p.nutrition || {};
+  const z = typeof n.wfhZ === 'number' ? n.wfhZ : null;
+  const muac = typeof n.muacMm === 'number' ? n.muacMm : null;
+  const sam = !!n.oedemaBothFeet || (z !== null && z < -3) || (muac !== null && muac < 115);
+  const mam = !sam && ((z !== null && z >= -3 && z < -2) || (muac !== null && muac >= 115 && muac < 125));
+
+  if (sam) {
+    const otherSevere = out.some((o) => o.color === 'pink' && o.id !== 'very-severe-disease');
+    const pneumoniaIndrawing = out.some((o) => o.id === 'pneumonia') && !!(p.cough && p.cough.chestIndrawing);
+    const complication =
+      dg ||
+      otherSevere ||
+      pneumoniaIndrawing ||
+      !!n.medicalComplication ||
+      n.appetite === 'fail' ||
+      (m < 6 && !!n.breastfeedingProblem);
+
+    if (complication) {
+      urgent = true;
+      out.push(
+        cls('complicated-sam', 'COMPLICATED SEVERE ACUTE MALNUTRITION', 'pink', 'malnutrition', [
+          { id: 'abx', text: 'Give first dose of an appropriate antibiotic', dose: doses.imAmpGentChild(m) },
+          { id: 'sugar', text: 'Treat the child to prevent low blood sugar' },
+          { id: 'warm', text: 'Keep the child warm' },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('uncomplicated-sam', 'UNCOMPLICATED SEVERE ACUTE MALNUTRITION', 'yellow', 'malnutrition', [
+          { id: 'abx-sam', text: 'Give oral antibiotics for 5 days', dose: doses.amoxicillinChild(m, kg) },
+          { id: 'rutf', text: 'Give ready-to-use therapeutic food (RUTF)', when: m >= 6, dose: doses.rutf(kg) },
+          { id: 'counsel-feed', text: 'Counsel the mother on how to feed the child' },
+          { id: 'tb', text: 'Assess for possible TB infection' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu7', text: 'Follow up in 7 days', days: 7 },
+        ]),
+      );
+    }
+  } else if (mam) {
+    out.push(
+      cls('moderate-am', 'MODERATE ACUTE MALNUTRITION', 'yellow', 'malnutrition', [
+        { id: 'counsel-feed', text: "Assess the child's feeding and counsel the mother on the feeding recommendations" },
+        { id: 'tb', text: 'Assess for possible TB infection' },
+        { id: 'return1', text: 'Advise mother when to return immediately' },
+        { id: 'fu30', text: 'Follow-up in 30 days', days: 30 },
+      ]),
+    );
+  } else if (z !== null || muac !== null) {
+    out.push(
+      cls('no-am', 'NO ACUTE MALNUTRITION', 'green', 'malnutrition', [
+        { id: 'feed-2y', text: "If under 2 years: assess the child's feeding and counsel the mother", when: m < 24 },
+      ]),
+    );
+  }
+
+  /* ---- Drop actions whose condition is not met ------------------------ */
+  for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
+
+  /* ---- p.4: chest indrawing in an HIV-exposed or infected child ----- */
+  const hivNow = out.find((o) => o.id === 'confirmed-hiv' || o.id === 'hiv-exposed');
+  if (hivNow && p.cough && p.cough.chestIndrawing) {
+    const pneu = out.find((o) => o.id === 'pneumonia');
+    if (pneu && !pneu.actions.some((a) => a.id === 'refer-hiv')) {
+      urgent = true;
+      pneu.actions.push(
+        { id: 'amox-first', text: 'Give first dose of amoxicillin' },
+        { id: 'refer-hiv', text: 'Chest indrawing in an HIV-exposed or infected child: refer urgently' },
+      );
+    }
+  }
+
+  /* ---- RUTF and iron are mutually exclusive --------------------------- */
+  if (out.some((o) => o.id === 'uncomplicated-sam' || o.id === 'complicated-sam')) {
+    for (const o of out) o.actions = o.actions.filter((a) => a.id !== 'iron');
+  }
+
+  /* ---- Follow-up interval ------------------------------------------- */
+  const days = followUpDays(out, m);
+  const urgentAny = urgent || out.some((o) => o.color === 'pink');
+
+  return {
+    route: 'child',
+    ageMonths: m,
+    weightKg: kg,
+    classifications: out,
+    urgentReferral: urgentAny,
+    followUpDays: days,
+    primary: primaryOf(out),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* SICK YOUNG INFANT — up to 2 months                                  */
+/* ------------------------------------------------------------------ */
+
+export function classifyYoungInfant(p) {
+  const m = p.ageMonths;
+  const kg = p.weightKg;
+  const s = p.severe || {};
+  const out = [];
+  let urgent = false;
+
+  const vsevere =
+    !!s.notFeedingWell ||
+    !!s.convulsions ||
+    (typeof s.breaths === 'number' && s.breaths >= 60) ||
+    !!s.severeChestIndrawing ||
+    (typeof p.tempC === 'number' && (p.tempC >= 37.5 || p.tempC < 35.5)) ||
+    !!s.noMovement ||
+    !!s.movementOnlyWhenStimulated ||
+    !!s.grunting;
+
+  if (vsevere) {
+    urgent = true;
+    out.push(
+      cls('very-severe-disease-infant', 'VERY SEVERE DISEASE', 'pink', 'very severe disease', [
+        { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin + gentamicin)', dose: doses.imAmpGentInfant(kg, p.ageDays) },
+        { id: 'sugar', text: 'Treat to prevent low blood sugar: breastfeed, or 20–50 ml (10 ml/kg) expressed breast milk / sugar water' },
+        { id: 'refer', text: 'Refer URGENTLY to hospital' },
+        { id: 'warm', text: 'Advise the mother how to keep the infant warm on the way' },
+      ]),
+    );
+  }
+
+  if (s.umbilicusRedPus || s.skinPustules) {
+    out.push(
+      cls('local-bacterial-infection', 'LOCAL BACTERIAL INFECTION', 'yellow', 'local bacterial infection', [
+        { id: 'amox', text: 'Give an appropriate oral antibiotic, twice daily for 5 days', dose: doses.amoxicillinInfant(m) },
+        { id: 'local', text: 'Teach the mother to treat the local infection at home (gentian violet, twice daily for 5 days)' },
+        { id: 'homecare', text: 'Advise the mother to give home care for the young infant' },
+        { id: 'fu', text: 'Follow up in 2 days', days: 2 },
+      ]),
+    );
+  }
+  if (!vsevere && !s.umbilicusRedPus && !s.skinPustules) {
+    out.push(cls('severe-disease-unlikely', 'SEVERE DISEASE OR LOCAL INFECTION UNLIKELY', 'green', 'local bacterial infection', []));
+  }
+
+  /* ---- Jaundice ------------------------------------------------------ */
+  const j = p.jaundice || {};
+  if (j.present) {
+    if (j.onsetUnder24h || j.palmsSolesYellow) {
+      urgent = true;
+      out.push(
+        cls('severe-jaundice', 'SEVERE JAUNDICE', 'pink', 'jaundice', [
+          { id: 'sugar', text: 'Treat to prevent low blood sugar' },
+          { id: 'refer', text: 'Refer URGENTLY to hospital' },
+          { id: 'warm', text: 'Advise the mother how to keep the infant warm on the way' },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('jaundice', 'JAUNDICE', 'yellow', 'jaundice', [
+          { id: 'homecare', text: 'Advise the mother to give home care for the young infant' },
+          { id: 'return-yellow', text: 'Advise her to return immediately if palms and soles appear yellow' },
+          { id: 'refer14', text: 'If older than 14 days, refer to hospital for assessment', when: (p.ageDays || m * 30) > 14 },
+          { id: 'fu1', text: 'Follow-up in 1 day', days: 1 },
+        ]),
+      );
+    }
+  } else {
+    out.push(cls('no-jaundice', 'NO JAUNDICE', 'green', 'jaundice', []));
+  }
+
+  /* ---- Diarrhoea ----------------------------------------------------- */
+  const d = p.diarrhoea || {};
+  if (d.present) {
+    const dz = dehydration(d);
+    if (dz === 'severe') {
+      out.push(
+        cls('severe-dehydration', 'SEVERE DEHYDRATION', 'pink', 'diarrhoea', [
+          { id: 'planC', text: 'Give fluid for severe dehydration (Plan C)' },
+          { id: 'refer', text: 'If the infant has another severe classification: refer URGENTLY with mother giving frequent sips of ORS on the way' },
+          { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
+        ]),
+      );
+    } else if (dz === 'some') {
+      out.push(
+        cls('some-dehydration', 'SOME DEHYDRATION', 'yellow', 'diarrhoea', [
+          { id: 'planB', text: `Give fluid and breast milk for some dehydration (Plan B): ORS ${doses.planB_ors(kg)} over 4 hours` },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu2', text: 'Follow-up in 2 days if not improving', days: 2 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('no-dehydration', 'NO DEHYDRATION', 'green', 'diarrhoea', [
+          { id: 'planA', text: 'Give fluids to treat diarrhoea at home and continue breastfeeding (Plan A)' },
+          { id: 'return1', text: 'Advise mother when to return immediately' },
+          { id: 'fu2', text: 'Follow-up in 2 days if not improving', days: 2 },
+        ]),
+      );
+    }
+  }
+
+  /* ---- HIV ------------------------------------------------------------ */
+  const hiv = classifyHiv(p.hiv || {}, m, true);
+  if (hiv) out.push(hiv);
+
+  /* ---- Feeding / low weight ------------------------------------------ */
+  const f = p.feeding || {};
+  if (!vsevere) {
+    const feedingProblem =
+      f.breastfed === false ||
+      !!f.notAttached ||
+      !!f.notSuckling ||
+      (typeof f.feedsPerDay === 'number' && f.feedsPerDay < 8) ||
+      !!f.otherFoods ||
+      !!f.lowWeight ||
+      !!f.thrush;
+    if (feedingProblem) {
+      out.push(
+        cls('feeding-problem', 'FEEDING PROBLEM OR LOW WEIGHT', 'yellow', 'feeding', [
+          { id: 'position', text: 'If not well attached or not suckling effectively: teach correct positioning and attachment' },
+          { id: 'express', text: 'If not able to attach well immediately: teach the mother to express breast milk and feed by cup' },
+          { id: 'freq', text: 'If breastfeeding less than 8 times in 24 hours: increase frequency, day and night' },
+          { id: 'other-foods', text: 'If receiving other foods or drinks: counsel about breastfeeding more and using a cup', when: !!f.otherFoods },
+          { id: 'thrush', text: 'If thrush: teach the mother to treat thrush at home (gentian violet 4 times daily for 7 days)', when: !!f.thrush },
+          { id: 'relactation', text: 'If not breastfeeding at all: refer for breastfeeding counselling and possible relactation; advise on preparing breast-milk substitutes and cup feeding', when: f.breastfed === false },
+          { id: 'warm', text: 'Advise the mother how to feed and keep the low-weight infant warm at home' },
+          { id: 'homecare', text: 'Advise the mother to give home care for the young infant' },
+          { id: 'fu2', text: 'Follow up any feeding problem or thrush in 2 days; low weight for age in 14 days', days: 2 },
+        ]),
+      );
+    } else {
+      out.push(
+        cls('no-feeding-problem', 'NO FEEDING PROBLEM', 'green', 'feeding', [
+          { id: 'praise', text: 'Praise the mother for feeding the infant well' },
+        ]),
+      );
+    }
+  }
+
+  for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
+
+  const days = followUpDays(out, m);
+  return {
+    route: 'infant',
+    ageMonths: m,
+    weightKg: kg,
+    classifications: out,
+    urgentReferral: urgent || out.some((o) => o.color === 'pink'),
+    followUpDays: days,
+    primary: primaryOf(out),
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared sub-classifications                                          */
+/* ------------------------------------------------------------------ */
+
+export function classifyHiv(h, ageMonths, isInfant) {
+  const mother = h.motherStatus || 'unknown';
+  const viro = h.childVirological || 'notDone';
+  const sero = h.childSerological || 'notDone';
+  const tested = viro !== 'notDone' || sero !== 'notDone';
+
+  const confirmed = viro === 'positive' || (sero === 'positive' && ageMonths >= 18);
+  if (confirmed) {
+    return cls('confirmed-hiv', 'CONFIRMED HIV INFECTION', 'yellow', 'HIV', [
+      { id: 'art', text: isInfant ? 'Give HIV ART and care' : 'Initiate ART treatment and HIV care' },
+      { id: 'ctx', text: 'Give cotrimoxazole prophylaxis', when: !isInfant, dose: doses.cotrimoxazole(ageMonths) },
+      { id: 'ctx2', text: 'Give cotrimoxazole prophylaxis from age 4–6 weeks', when: isInfant },
+      { id: 'feed', text: "Assess the child's feeding and provide appropriate counselling to the mother" },
+      { id: 'homecare', text: 'Advise the mother on home care' },
+      { id: 'tb', text: 'Assess or refer for TB assessment and INH preventive therapy' },
+      { id: 'fu', text: 'Follow up regularly as per national guidelines' },
+    ]);
+  }
+
+  const exposed =
+    viro !== 'positive' &&
+    ((mother === 'positive' &&
+      (h.breastfeedingNow || h.breastfeedingAtTest || (!tested && sero !== 'negative'))) ||
+      (sero === 'positive' && ageMonths < 18));
+  if (exposed) {
+    return cls('hiv-exposed', 'HIV EXPOSED', 'yellow', 'HIV', [
+      { id: 'ctx', text: isInfant ? 'Give cotrimoxazole prophylaxis from age 4–6 weeks' : 'Give cotrimoxazole prophylaxis' },
+      { id: 'arv', text: isInfant ? 'Start or continue PMTCT ARV prophylaxis as per national recommendations' : 'Start or continue ARV prophylaxis as recommended' },
+      { id: 'test', text: isInfant ? 'Do virological test at 4–6 weeks or repeat 6 weeks after breastfeeding stops' : 'Do virological test to confirm HIV status' },
+      { id: 'feed', text: "Assess the child's feeding and provide appropriate counselling to the mother" },
+      { id: 'homecare', text: 'Advise the mother on home care' },
+      { id: 'fu', text: 'Follow up regularly as per national guidelines' },
+    ]);
+  }
+
+  if (mother === 'negative' || viro === 'negative' || (sero === 'negative' && mother !== 'positive')) {
+    return cls('hiv-unlikely', 'HIV INFECTION UNLIKELY', 'green', 'HIV', [
+      { id: 'treat', text: 'Treat, counsel and follow up existing infections' },
+    ]);
+  }
+  return null;
+}
+
+function primaryOf(list) {
+  const order = { pink: 0, yellow: 1, green: 2 };
+  return [...list].sort((a, b) => order[a.color] - order[b.color])[0] || null;
+}
+
+function followUpDays(list, ageMonths) {
+  let d = null;
+  for (const c of list) {
+    for (const a of c.actions) {
+      if (a.days && (d === null || a.days < d)) d = a.days;
+    }
+  }
+  if (d === null) d = ageMonths < 2 ? 14 : 30;
+  return d;
+}
