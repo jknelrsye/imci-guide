@@ -106,10 +106,26 @@ export const doses = {
     if (m < 1) return { age: 'Birth up to 1 month', kg: '< 4 kg', syrup: '2.5 ml (125 mg/5 ml)', tablet: '1/4 tablet (250 mg) — only if syrup is not available' };
     return { age: '1 month up to 2 months', kg: '4 – <6 kg', syrup: '5 ml (125 mg/5 ml)', tablet: '1/2 tablet (250 mg) — only if syrup is not available' };
   },
-  /** Ciprofloxacin for dysentery, twice daily for 3 days (p.12). */
-  ciprofloxacin(m) {
-    if (m < 6) return { age: 'Less than 6 months', tab250: '1/2 tablet', tab500: '1/4 tablet', target: '15 mg/kg per dose', note: 'Disperse the tablet in a little water; oral suspension is preferred for infants.' };
-    return { age: '6 months up to 5 years', tab250: '1 tablet', tab500: '1/2 tablet', target: '15 mg/kg per dose' };
+  /** Ciprofloxacin for dysentery, twice daily for 3 days (p.12).
+   *  The chart's tablet columns are age-based and overshoot at the bottom of each
+   *  band (a 12 kg child on 250 mg gets 21 mg/kg). When a weight exists, the mg
+   *  dose is calculated at 15 mg/kg and the tablet columns are labelled fallback. */
+  ciprofloxacin(m, kg) {
+    const chart = m < 6
+      ? { age: 'Less than 6 months', tab250: '1/2 tablet', tab500: '1/4 tablet' }
+      : { age: '6 months up to 5 years', tab250: '1 tablet', tab500: '1/2 tablet' };
+    if (typeof kg === 'number') {
+      const mg = Math.round((kg * 15) / 5) * 5;
+      return {
+        age: chart.age,
+        basis: 'weight',
+        amount: `${mg} mg per dose (15 mg/kg)`,
+        target: '15 mg/kg per dose',
+        tablet: `The chart's ${chart.tab250} of 250 mg is a fallback for this age band`,
+        note: 'Measure from an oral suspension where available; the tablet columns are the chart’s age-based fallback, not the weight-based dose.',
+      };
+    }
+    return { ...chart, basis: 'age', target: '15 mg/kg per dose', note: 'Disperse the tablet in a little water; oral suspension is preferred for infants.' };
   },
   /** Paracetamol for high fever (≥38.5 °C) or ear pain, every 6 hours (p.13).
    *  The booklet's table offers tablets only. Under 12 months a tablet is the
@@ -136,6 +152,20 @@ export const doses = {
       };
     }
     if (m < 36) {
+      if (typeof kg === 'number') {
+        const mg = Math.round((kg * 15) / 5) * 5;
+        const ml = Math.round((mg / perMl) * 10) / 10;
+        const tabs = Math.round((mg / 100) * 2) / 2;
+        return {
+          form: 'Tablet 100 mg, or syrup 120 mg/5 ml',
+          tabs: `${tabs} tablet${tabs === 1 ? '' : 's'} of 100 mg`,
+          syrup: `${ml} ml`,
+          amount: `${mg} mg (15 mg/kg)`,
+          freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
+          perKg: `${Math.round(mg / kg)} mg/kg/dose`,
+          ...(100 / kg < 10 ? { note: `The chart's fixed 100 mg would be ${Math.round((100 / kg) * 10) / 10} mg/kg at this weight; the weight-based dose is used instead.` } : {}),
+        };
+      }
       return {
         form: 'Tablet 100 mg, or syrup 120 mg/5 ml',
         tab100: '1 tablet',
@@ -143,6 +173,21 @@ export const doses = {
         syrup: `${Math.round((100 / perMl) * 10) / 10} ml`,
         amount: '100 mg per dose',
         freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
+        note: 'Enter a weight for an exact dose.',
+      };
+    }
+    if (typeof kg === 'number') {
+      const mg = Math.round((kg * 15) / 5) * 5;
+      const ml = Math.round((mg / perMl) * 10) / 10;
+      const tabs = Math.round((mg / 100) * 2) / 2;
+      return {
+        form: 'Tablet 100 mg, or syrup 120 mg/5 ml',
+        tabs: `${tabs} tablet${tabs === 1 ? '' : 's'} of 100 mg`,
+        syrup: `${ml} ml`,
+        amount: `${mg} mg (15 mg/kg)`,
+        freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
+        perKg: `${Math.round(mg / kg)} mg/kg/dose`,
+        ...(150 / kg < 10 ? { note: `The chart's fixed 150 mg would be ${Math.round((150 / kg) * 10) / 10} mg/kg at this weight; the weight-based dose is used instead.` } : {}),
       };
     }
     return {
@@ -152,6 +197,7 @@ export const doses = {
       syrup: `${Math.round((150 / perMl) * 10) / 10} ml`,
       amount: '150 mg per dose',
       freq: 'Every 6 hours, no more than 4 doses in 24 hours, until the fever or ear pain is gone',
+      note: 'Enter a weight for an exact dose.',
     };
   },
   /** Zinc 20 mg, daily for 14 days (Plan A, p.20). */
@@ -171,13 +217,23 @@ export const doses = {
     if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', dose: '1/2 iron/folic acid tablet daily, or 2.00 ml syrup' };
     return { age: '3 years up to 5 years (14 – 19 kg)', dose: '1/2 iron/folic acid tablet daily, or 2.5 ml syrup' };
   },
-  /** Plan B ORS volume over the first 4 hours (p.19). */
-  planB_ors(kg) {
-    if (!kg) return '200 – 450 ml (age up to 4 months)';
-    if (kg < 6) return '200 – 450 ml';
-    if (kg < 10) return '450 – 800 ml';
-    if (kg < 12) return '800 – 960 ml';
-    return '960 – 1600 ml';
+  /** Plan B ORS volume over the first 4 hours (p.19). Age is the chart's own
+   *  fallback when there is no weight — never assume an infant volume for an
+   *  older child, which is what a bare "200 – 450 ml" default did. */
+  planB_ors(kg, m) {
+    if (typeof kg === 'number') {
+      if (kg < 6) return '200 – 450 ml';
+      if (kg < 10) return '450 – 800 ml';
+      if (kg < 12) return '800 – 960 ml';
+      return '960 – 1600 ml';
+    }
+    if (typeof m === 'number') {
+      if (m < 4) return '200 – 450 ml (age up to 4 months)';
+      if (m < 12) return '450 – 800 ml (4 months up to 12 months)';
+      if (m < 24) return '800 – 960 ml (12 months up to 2 years)';
+      return '960 – 1600 ml (2 years up to 5 years)';
+    }
+    return '200 – 1600 ml by weight — weigh the child';
   },
   /** Plan A extra fluid after each loose stool (p.20). */
   planA_fluid(m) {
@@ -217,7 +273,10 @@ export const doses = {
     if (m < 36) return { age: '12 months up to 3 years (10 – <14 kg)', amp: '3 ml', gent: '1.9 – 2.7 ml', note };
     return { age: '3 years up to 5 years (14 – 19 kg)', amp: '5 ml', gent: '2.8 – 3.5 ml', note };
   },
-  /** IM ampicillin + gentamicin for the young infant (p.27). */
+  /** IM ampicillin + gentamicin for the young infant (p.27).
+   *  The chart table covers 1 – <4.5 kg only. A preterm under 1 kg or a big
+   *  2-month-old over 4.5 kg must be calculated from mg/kg — reusing the nearest
+   *  row gave a 900 g baby the 4 kg dose. */
   imAmpGentInfant(kg, ageDays) {
     const rows = [
       [1, 1.5, '0.4', '0.6', '0.9'],
@@ -228,14 +287,31 @@ export const doses = {
       [3.5, 4, '1.1', '1.9', '2.8'],
       [4, 4.5, '1.3', '2.1', '3.2'],
     ];
-    const r = rows.find((x) => kg >= x[0] && kg < x[1]) || rows[rows.length - 1];
-    const gent = ageDays != null && ageDays < 7 ? r[3] : r[4];
+    const young = ageDays != null && ageDays < 7;
+    const gentPerKg = young ? 5 : 7.5;
+    const gentNote = young ? '5 mg/kg (age < 7 days)' : '7.5 mg/kg (age ≥ 7 days)';
+    const note = 'Ampicillin 200 mg/ml (500 mg vial in 2.5 ml); gentamicin 10 mg/ml PAEDIATRIC ampoule. The adult 40 mg/ml vial would be a fourfold overdose here.';
+    const r = typeof kg === 'number' ? rows.find((x) => kg >= x[0] && kg < x[1]) : null;
+    if (!r) {
+      const ml = (mg, conc) => `${Math.round((mg / conc) * 20) / 20} ml`;
+      const out = {
+        age: typeof kg === 'number' ? `Outside the chart table (1 – <4.5 kg) — calculated at ${kg} kg` : 'Enter the weight',
+        amp: typeof kg === 'number' ? ml(kg * 50, 200) : 'give 50 mg/kg',
+        gent: typeof kg === 'number' ? ml(kg * gentPerKg, 10) : `give ${gentPerKg} mg/kg`,
+        gentNote,
+        warning: 'This weight is outside the chart’s 1 – <4.5 kg table, so the dose is calculated from mg/kg instead of copied from a row. Re-check the weight and the vial strength.',
+        note,
+      };
+      if (typeof kg === 'number') out.amount = `ampicillin ${Math.round(kg * 50)} mg, gentamicin ${Math.round(kg * gentPerKg * 10) / 10} mg`;
+      return out;
+    }
+    const gent = young ? r[3] : r[4];
     return {
       age: `${r[0]} – <${r[1]} kg`,
       amp: `${r[2]} ml`,
       gent: `${gent} ml`,
-      gentNote: ageDays != null && ageDays < 7 ? '5 mg/kg (age < 7 days)' : '7.5 mg/kg (age ≥ 7 days)',
-      note: 'Ampicillin 200 mg/ml (500 mg vial in 2.5 ml); gentamicin 10 mg/ml PAEDIATRIC ampoule. The adult 40 mg/ml vial would be a fourfold overdose here.',
+      gentNote,
+      note,
     };
   },
   /** Diazepam per rectum to stop convulsions (p.17). */
@@ -302,10 +378,11 @@ export function classifySickChild(p) {
     urgent = true;
     out.push(
       cls('very-severe-disease', 'VERY SEVERE DISEASE', 'pink', 'general danger sign', [
-        { id: 'diazepam', text: 'Give diazepam (per rectum) if the child is convulsing now', dose: doses.diazepam(m) },
+        { id: 'diazepam', text: 'Give diazepam (per rectum) if the child is convulsing now; repeat the same dose after 10 minutes if the convulsions continue', dose: doses.diazepam(m) },
+        { id: 'oxygen', text: 'Give oxygen if available' },
         { id: 'complete', text: 'Quickly complete the assessment' },
         { id: 'prereferral', text: 'Give any pre-referral treatment immediately' },
-        { id: 'sugar', text: 'Treat to prevent low blood sugar' },
+        { id: 'sugar', text: 'Treat to prevent low blood sugar: breastfeed if the child can; if not, give expressed breast milk or 30–50 ml of sugar water (4 level teaspoons of sugar in 200 ml of clean water); if the child cannot swallow, give 50 ml by nasogastric tube, or 1 teaspoon of sugar moistened with a few drops of water under the tongue and repeated every 20 minutes' },
         { id: 'warm', text: 'Keep the child warm' },
         { id: 'refer', text: 'Refer URGENTLY.' },
       ], [
@@ -401,7 +478,7 @@ export function classifySickChild(p) {
     } else if (dz === 'some') {
       out.push(
         cls('some-dehydration', 'SOME DEHYDRATION', 'yellow', 'diarrhoea', [
-          { id: 'planB', text: 'Give fluid, zinc supplements, and food for some dehydration (Plan B)', dose: { ors: `${doses.planB_ors(kg)} over the first 4 hours` } },
+          { id: 'planB', text: 'Give fluid, zinc supplements, and food for some dehydration (Plan B)', dose: { ors: `${doses.planB_ors(kg, m)} over the first 4 hours` } },
           { id: 'zinc', text: 'Give zinc supplements, 1 dose daily for 14 days', dose: doses.zinc(m) },
           { id: 'refer-other', text: 'If the child also has a severe classification: refer URGENTLY to hospital with mother giving frequent sips of ORS on the way', when: d.otherSevere !== false },
           { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
@@ -453,7 +530,7 @@ export function classifySickChild(p) {
     if (d.bloodInStool) {
       out.push(
         cls('dysentery', 'DYSENTERY', 'yellow', 'diarrhoea', [
-          { id: 'cipro', text: 'Give oral ciprofloxacin (15 mg/kg) two times daily for 3 days', dose: doses.ciprofloxacin(m) },
+          { id: 'cipro', text: 'Give oral ciprofloxacin (15 mg/kg) two times daily for 3 days', dose: doses.ciprofloxacin(m, kg) },
           { id: 'fu', text: 'Follow-up in 3 days', days: 3 },
         ]),
       );
@@ -686,6 +763,15 @@ export function classifySickChild(p) {
     );
   }
 
+  /* ---- Severe acute malnutrition changes every fluid plan ------------ */
+  if (sam) {
+    for (const o of out) {
+      if (o.id === 'severe-dehydration' || o.id === 'some-dehydration' || o.id === 'no-dehydration') {
+        o.notes.push('Severe acute malnutrition changes fluid management: rehydrate with ReSoMal, 5 ml/kg every 30 minutes for 2 hours, then 5–10 ml/kg/hour. The standard Plan B volumes and rapid IV rates above risk fluid overload and heart failure in this child.');
+      }
+    }
+  }
+
   /* ---- p.4: chest indrawing in an HIV-exposed or infected child ----- */
   const hivNow = out.find((o) => o.id === 'confirmed-hiv' || o.id === 'hiv-exposed');
   if (hivNow && p.cough && p.cough.chestIndrawing) {
@@ -749,7 +835,7 @@ export function classifyYoungInfant(p) {
     out.push(
       cls('very-severe-disease-infant', 'VERY SEVERE DISEASE', 'pink', 'very severe disease', [
         { id: 'im-abx', text: 'Give first dose of intramuscular antibiotics (ampicillin 50 mg/kg and gentamicin 7.5 mg/kg)', dose: doses.imAmpGentInfant(kg, p.ageDays) },
-        { id: 'sugar', text: 'Treat to prevent low blood sugar' },
+        { id: 'sugar', text: 'Treat to prevent low blood sugar: breastfeed if the infant can; otherwise give 20–50 ml (10 ml/kg) of expressed breast milk, or sugar water (4 level teaspoons of sugar in 200 ml of clean water) if breast milk is not available; give it by nasogastric tube if the infant cannot swallow' },
         { id: 'refer', text: 'Refer URGENTLY to hospital' },
         { id: 'warm', text: 'Advise mother how to keep the infant warm on the way to the hospital' },
       ], [
@@ -822,7 +908,7 @@ export function classifyYoungInfant(p) {
     } else if (dz === 'some') {
       out.push(
         cls('some-dehydration', 'SOME DEHYDRATION', 'yellow', 'diarrhoea', [
-          { id: 'planB', text: 'Give fluid and breast milk for some dehydration (Plan B)', dose: { ors: `${doses.planB_ors(kg)} over the first 4 hours` } },
+          { id: 'planB', text: 'Give fluid and breast milk for some dehydration (Plan B)', dose: { ors: `${doses.planB_ors(kg, m)} over the first 4 hours` } },
           { id: 'refer-other', text: 'If the infant has any severe classification: refer URGENTLY to hospital with mother giving frequent sips of ORS on the way' },
           { id: 'bf', text: 'Advise the mother to continue breastfeeding' },
           { id: 'return1', text: 'Advise mother when to return immediately' },

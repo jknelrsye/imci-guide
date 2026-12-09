@@ -153,7 +153,10 @@ test('p.5 blood in stool → DYSENTERY with ciprofloxacin', () => {
   const r = classifySickChild(child({ ageMonths: 30, diarrhoea: { present: true, days: 2, bloodInStool: true } }));
   const c = r.classifications.find((x) => x.id === 'dysentery');
   assert.ok(c);
-  assert.match(c.actions.find((a) => a.id === 'cipro').dose.tab250, /1 tablet/);
+  // The default vignette carries a weight, so the dose is calculated at 15 mg/kg.
+  assert.match(c.actions.find((a) => a.id === 'cipro').dose.amount, /180 mg/);
+  const noWeight = classifySickChild(child({ ageMonths: 30, weightKg: undefined, diarrhoea: { present: true, days: 2, bloodInStool: true } }));
+  assert.match(noWeight.classifications.find((x) => x.id === 'dysentery').actions.find((a) => a.id === 'cipro').dose.tab250, /1 tablet/);
 });
 
 test('p.5 dehydration, persistent diarrhoea and dysentery co-exist', () => {
@@ -621,11 +624,21 @@ test('p.13 paracetamol stays within 10–20 mg/kg across the weight range', () =
   }
 });
 
-test('p.13 from 12 months the tablet row matches the chart', () => {
-  const d = doses.paracetamolChild(18, 11);
+test('p.13 from 12 months the chart tablet row is the fallback when no weight is known', () => {
+  const d = doses.paracetamolChild(18);
   assert.equal(d.tab100, '1 tablet');
   assert.equal(d.tab500, '1/4 tablet');
   assert.equal(d.amount, '100 mg per dose');
+});
+
+test('p.13 a weighed child over 12 months is dosed at 15 mg/kg, not the chart\'s fixed tablet', () => {
+  // 14 kg: the chart's fixed 100 mg would be 7.1 mg/kg — half a dose.
+  const d = doses.paracetamolChild(30, 14);
+  assert.equal(d.amount, '210 mg (15 mg/kg)');
+  assert.equal(d.tabs, '2 tablets of 100 mg');
+  assert.match(d.note, /7\.1 mg\/kg/);
+  const big = doses.paracetamolChild(48, 19);
+  assert.equal(big.amount, '285 mg (15 mg/kg)');
 });
 
 test('p.14 vitamin A is not quoted from the 6-month table for a younger infant', () => {
@@ -763,4 +776,52 @@ test('p.12 amoxicillin gives both syrup strengths and the penicillin-allergy rul
   assert.equal(d.conc, '250 mg/5 ml');
   assert.match(d.altSyrup, /10 ml of 125 mg\/5 ml/);
   assert.match(d.allergy, /Penicillin allergy/);
+});
+
+/* ------------------------------------------------------------------ */
+/* Prescriber-safety: outside the chart tables, no row is reused        */
+/* ------------------------------------------------------------------ */
+
+test('p.27 a weight outside the infant IM table is calculated, never taken from the top row', () => {
+  // 0.9 kg preterm: the old fallback handed it the 4 – <4.5 kg row (1.3 ml ampicillin).
+  const tiny = doses.imAmpGentInfant(0.9, 5);
+  assert.match(tiny.warning, /outside the chart/i);
+  assert.equal(tiny.amp, '0.25 ml');   // 45 mg at 200 mg/ml
+  assert.equal(tiny.gent, '0.45 ml');  // 4.5 mg at 10 mg/ml
+  // 6 kg 2-month-old: also outside the table, must not be under-dosed from the top row.
+  const big = doses.imAmpGentInfant(6, 45);
+  assert.equal(big.amp, '1.5 ml');     // 300 mg
+  assert.equal(big.gent, '4.5 ml');    // 45 mg at 7.5 mg/kg
+  // Inside the table the chart row still wins.
+  assert.equal(doses.imAmpGentInfant(3.2, 21).amp, '1.0 ml');
+});
+
+test('p.19 Plan B without a weight uses the chart age row, not the infant volume', () => {
+  assert.match(doses.planB_ors(undefined, 30), /960 – 1600 ml/);
+  assert.match(doses.planB_ors(undefined, 18), /800 – 960 ml/);
+  assert.match(doses.planB_ors(undefined, 8), /450 – 800 ml/);
+  assert.match(doses.planB_ors(undefined, 2), /200 – 450 ml/);
+  assert.equal(doses.planB_ors(8), '450 – 800 ml');
+});
+
+test('p.12 ciprofloxacin is calculated at 15 mg/kg when the weight is known', () => {
+  const d = doses.ciprofloxacin(30, 12);
+  assert.equal(d.amount, '180 mg per dose (15 mg/kg)');
+  assert.equal(d.basis, 'weight');
+  assert.match(d.note, /suspension/);
+  assert.equal(doses.ciprofloxacin(30).basis, 'age');
+});
+
+test('p.6 a SAM child is warned off the standard Plan B/C volumes', () => {
+  const r = classifySickChild(child({ ageMonths: 18, weightKg: 8, nutrition: { muacMm: 108, appetite: 'pass' }, diarrhoea: { present: true, condition: 'restless', sunkenEyes: true, drinking: 'eagerly', skinPinch: 'slow' } }));
+  const some = r.classifications.find((c) => c.id === 'some-dehydration');
+  assert.ok(some.notes.some((n) => /ReSoMal/.test(n)));
+});
+
+test('p.17 a convulsing child gets oxygen, sugar and a repeat diazepam instruction', () => {
+  const r = classifySickChild(child({ danger: { convulsingNow: true } }));
+  const c = r.classifications.find((x) => x.id === 'very-severe-disease');
+  assert.ok(c.actions.some((a) => a.id === 'oxygen' && /oxygen/i.test(a.text)));
+  assert.ok(c.actions.some((a) => a.id === 'sugar' && /sugar water/i.test(a.text)));
+  assert.ok(/repeat the same dose after 10 minutes/.test(c.actions.find((a) => a.id === 'diazepam').text));
 });

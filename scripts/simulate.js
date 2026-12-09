@@ -80,7 +80,7 @@ const cases = [
   {
     id: 'C10', title: '36 mo, bloody diarrhoea',
     input: child({ ageMonths: 36, weightKg: 13.5, diarrhoea: { present: true, days: 2, bloodInStool: true } }),
-    expect: { ids: ['dysentery'], colour: 'yellow', urgent: false, followUp: 3, rx: ['cipro', /1 tablet/] },
+    expect: { ids: ['dysentery'], colour: 'yellow', urgent: false, followUp: 3, rx: ['cipro', /205 mg/] },
   },
   {
     id: 'C11', title: '18 mo, fever, high risk, RDT positive',
