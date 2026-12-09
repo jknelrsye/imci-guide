@@ -786,6 +786,8 @@ export function classifySickChild(p) {
     }
   }
 
+  applyHistory(out, p.history, false);
+
   /* ---- Drop actions whose condition is not met ------------------------ */
   for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
 
@@ -969,6 +971,8 @@ export function classifyYoungInfant(p) {
     }
   }
 
+  applyHistory(out, p.history, true);
+
   for (const o of out) o.actions = o.actions.filter((a) => a.when !== false);
 
   const days = followUpDays(out, m);
@@ -1051,6 +1055,41 @@ export function classifyHiv(h, ageMonths, isInfant, weightKg, ageDays) {
     ]);
   }
   return null;
+}
+
+/**
+ * Safety flags that sit outside the IMCI chart but change what may be given:
+ * penicillin allergy, a paracetamol dose already taken, vitamin A or
+ * mebendazole already given, prematurity.
+ */
+function applyHistory(out, h, isInfant) {
+  if (!h) return;
+  for (const c of out) {
+    for (const a of c.actions) {
+      if (h.penicillinAllergy && (a.id === 'amox' || a.id === 'amox-sam')) {
+        a.text = 'Do NOT give amoxicillin — known penicillin allergy. Give the national second-line antibiotic and refer if severe';
+        a.dose = { hold: 'Penicillin allergy: amoxicillin withheld. Use the national second-line for pneumonia and ear infection.' };
+      }
+      if (h.penicillinAllergy && a.dose && a.dose.amox) {
+        a.text = 'Do NOT give amoxicillin — known penicillin allergy. Give the national second-line antibiotic and refer if severe';
+        a.dose = { hold: 'Penicillin allergy: amoxicillin withheld.' };
+      }
+      if (h.penicillinAllergy && a.dose && a.dose.amp) {
+        a.dose = { ...a.dose, note: 'Ampicillin is a penicillin: for this child use the national alternative (for example ceftriaxone) and refer.' };
+      }
+      if (h.antipyreticGiven && (a.id === 'para-now' || a.id === 'para-clinic')) {
+        a.dose = { ...a.dose, given: 'A paracetamol dose was already given — do not repeat within 4 hours of it.' };
+      }
+      if (h.vitAWithinMonth && a.id === 'vitA') a.dose = { hold: 'Not given — a vitamin A dose was given in the past month.' };
+      if (h.mebendazoleWithin6mo && a.id === 'meb') a.dose = { hold: 'Not given — a mebendazole dose was given in the past 6 months.' };
+      if (isInfant && h.preterm && a.dose && a.dose.gent) {
+        a.dose = {
+          ...a.dose,
+          preterm: 'Preterm or under 2.5 kg: use the national neonatal schedule — usually 24-hourly (or 36-hourly if very preterm) and monitor levels where available.',
+        };
+      }
+    }
+  }
 }
 
 function primaryOf(list) {

@@ -17,16 +17,18 @@ const S = {
   anaemia: { pallor: 'none' },
   hiv: { motherStatus: 'unknown' },
   immunisation: [],
+  safety: {},
   severe: {},
   jaundice: { present: false },
   feeding: {},
 };
 
-const CHILD_STEPS = ['patient', 'danger', 'cough', 'diarrhoea', 'fever', 'ear', 'nutrition', 'anaemia', 'hiv', 'immunisation', 'result'];
-const INFANT_STEPS = ['patient', 'severe', 'jaundice', 'diarrhoea', 'hiv', 'feeding', 'immunisation', 'result'];
+const CHILD_STEPS = ['patient', 'safety', 'danger', 'cough', 'diarrhoea', 'fever', 'ear', 'nutrition', 'anaemia', 'hiv', 'immunisation', 'result'];
+const INFANT_STEPS = ['patient', 'safety', 'severe', 'jaundice', 'diarrhoea', 'hiv', 'feeding', 'immunisation', 'result'];
 
 const TITLES = {
   patient: 'Patient',
+  safety: 'Safety checks',
   danger: 'General danger signs',
   cough: 'Cough or difficult breathing',
   diarrhoea: 'Diarrhoea',
@@ -192,6 +194,20 @@ function stepPatient() {
     ${num('patient.tempC', 'Temperature (optional)', { unit: '°C', step: 0.1, ph: 'e.g. 38.2', mt: 14 })}
     <p class="help small" style="margin-top:12px">Axillary. Fever is 37.5 °C or above; low body temperature is below 35.5 °C.</p>
     ${weightWarning()}
+  </div>`;
+}
+
+function stepSafety() {
+  const infant = S.route === 'infant';
+  return `
+  <div class="card">
+    <h2 class="q">Safety checks</h2>
+    <p class="help">Outside the IMCI chart, but they change what the plan may say. Leave them off if unknown.</p>
+    ${toggle('safety.penicillinAllergy', 'Known penicillin allergy', 'Amoxicillin and ampicillin will be withheld')}
+    ${infant ? toggle('safety.preterm', 'Preterm (under 37 weeks) or birth weight under 2.5 kg') : ''}
+    ${toggle('safety.antipyreticGiven', 'Paracetamol already given in the last 4 hours')}
+    ${toggle('safety.vitAWithinMonth', 'Vitamin A given in the past month')}
+    ${toggle('safety.mebendazoleWithin6mo', 'Mebendazole given in the past 6 months')}
   </div>`;
 }
 
@@ -529,6 +545,7 @@ function compute() {
       },
       hiv: S.hiv,
       feeding: S.feeding,
+      history: S.safety,
     };
     return classifyYoungInfant(p);
   }
@@ -544,6 +561,7 @@ function compute() {
     nutrition: S.nutrition,
     anaemia: S.anaemia,
     hiv: S.hiv,
+    history: S.safety,
   });
 }
 
@@ -551,6 +569,7 @@ const DOSE_LABELS = {
   age: 'Age band', rowAge: 'Dose band (age)', childAge: "Child's age", kg: 'Weight band', basis: 'Dosed by', tabs: 'Tablet', tablet: 'Tablet', syrup: 'Syrup', tab100: 'Tablet 100 mg', tab500: 'Tablet 500 mg',
   tab250: 'Tablet 250 mg', dose: 'Dose', note: 'Note', volume: 'Volume', amp: 'Ampicillin', gent: 'Gentamicin',
   form: 'Form', amount: 'Amount', freq: 'Frequency', target: 'Target dose', perKg: 'Per kg', warning: 'Check',
+  hold: 'Held', given: 'Already given', preterm: 'Preterm / low birth weight',
   altSyrup: 'Same dose, 125 mg/5 ml', allergy: 'Allergy',
   gentNote: 'Gentamicin basis', packets: 'RUTF per day', week: 'Packets per week', al: 'Artemether-lumefantrine',
   ors: 'ORS', conc: 'Syrup concentration', paedTab: 'Paediatric tablet', adultTab: 'Adult tablet', drug: 'Drug',
@@ -678,6 +697,15 @@ function findingsRows() {
     rows.push(['Feeding', fb.length ? fb.join('; ') : 'breastfeeding well']);
     rows.push(['HIV', S.hiv.motherStatus === 'unknown' ? 'not tested / unknown' : `mother ${S.hiv.motherStatus}`]);
   }
+
+  const sf = Object.entries(S.safety || {}).filter(([, v]) => v === true).map(([k]) => ({
+    penicillinAllergy: 'penicillin allergy',
+    preterm: 'preterm / birth weight under 2.5 kg',
+    antipyreticGiven: 'paracetamol in the last 4 hours',
+    vitAWithinMonth: 'vitamin A in the past month',
+    mebendazoleWithin6mo: 'mebendazole in the past 6 months',
+  }[k]));
+  if (sf.length) rows.push(['Safety flags', sf.join('; ')]);
 
   if (S.immunisation.length) rows.push(['Given today', S.immunisation.join(', ')]);
   return rows;
@@ -874,6 +902,7 @@ function render() {
       severe: stepSevere,
       jaundice: stepJaundice,
       feeding: stepFeeding,
+      safety: stepSafety,
     };
     html = map[S.step] ? map[S.step]() : '';
 
@@ -929,7 +958,7 @@ function reset() {
     patient: { ageMonths: null, ageDays: null, weightKg: null, tempC: null },
     danger: {}, cough: { present: false }, diarrhoea: { present: false }, fever: { present: false },
     ear: { present: false }, nutrition: {}, anaemia: { pallor: 'none' }, hiv: { motherStatus: 'unknown' },
-    immunisation: [], severe: {}, jaundice: { present: false }, feeding: {},
+    immunisation: [], safety: {}, severe: {}, jaundice: { present: false }, feeding: {},
   });
   go('start');
 }

@@ -63,6 +63,34 @@ npm run verify             # tests + 540 generated invariant cases
 address such as `http://192.168.1.15:8099` does **not**, so open the app over HTTPS (tunnel
 or hosting) if you want the phone to keep it offline after the tab is closed.
 
+## Safety checks (beyond the chart)
+
+Before the assessment the app asks four things the chart assumes but cannot know:
+
+- **Known penicillin allergy** — amoxicillin is withheld and the card says to use the national
+  second-line; ampicillin is flagged as a penicillin in the IM blocks.
+- **Paracetamol in the last 4 hours** — the clinic dose is not repeated.
+- **Vitamin A in the past month / mebendazole in the past 6 months** — the dose is held.
+- **Preterm or birth weight under 2.5 kg** (infant route) — the neonatal gentamicin interval is
+  added to the dose card.
+
+These flags are printed in the findings so they travel into the copied note.
+
+## Before clinical use
+
+1. **Prospective validation.** Run 50 consecutive children alongside a senior clinician, keep a
+   discrepancy log, and review every disagreement against the booklet. Ten cases per reviewer is
+   not enough; the failure modes are in the tails (small infants, odd weights, comorbidity).
+2. **Pharmacy reconciliation.** Check each dose against the ampoules and syrups actually on the
+   shelf. The gentamicin trap (10 mg/ml paediatric vs 40 mg/ml adult, a fourfold difference
+   between the booklet's own child and infant tables) is exactly what this catches.
+3. **Local adaptation.** Fill the blanks the chart leaves — first-line antimalarial, cholera
+   antibiotic, second-line for pneumonia and dysentery, national SAM protocol — and name them in
+   the app.
+4. **Governance.** A named clinical owner, a version that is visible on every screen, a change log
+   with sign-off, and a training session for the users. The app is decision support for staff
+   trained in IMCI; it is not a triage system that can be handed to an untrained user.
+
 ## Dosing rules
 
 - **Weight first.** Every drug uses the entered weight when there is one, and the booklet's

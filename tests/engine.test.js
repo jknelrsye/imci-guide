@@ -825,3 +825,50 @@ test('p.17 a convulsing child gets oxygen, sugar and a repeat diazepam instructi
   assert.ok(c.actions.some((a) => a.id === 'sugar' && /sugar water/i.test(a.text)));
   assert.ok(/repeat the same dose after 10 minutes/.test(c.actions.find((a) => a.id === 'diazepam').text));
 });
+
+/* ------------------------------------------------------------------ */
+/* Safety flags outside the chart                                      */
+/* ------------------------------------------------------------------ */
+
+const pneu = (history) => classifySickChild(child({
+  ageMonths: 12, weightKg: 9.5,
+  cough: { present: true, days: 2, breaths: 46 },
+  history,
+}));
+
+test('penicillin allergy withholds amoxicillin and says what to do', () => {
+  const r = pneu({ penicillinAllergy: true });
+  const a = r.classifications.find((c) => c.id === 'pneumonia').actions.find((x) => x.id === 'amox');
+  assert.match(a.text, /Do NOT give amoxicillin/);
+  assert.match(a.dose.hold, /second-line/);
+});
+
+test('penicillin allergy also flags the ampicillin in the IM block', () => {
+  const r = classifySickChild(child({ ageMonths: 12, weightKg: 9.5, cough: { present: true, days: 2, breaths: 40, stridor: true }, history: { penicillinAllergy: true } }));
+  const a = r.classifications.find((c) => c.id === 'severe-pneumonia').actions.find((x) => x.id === 'abx');
+  assert.match(a.dose.note, /Ampicillin is a penicillin/);
+});
+
+test('a paracetamol dose already given is not repeated inside 4 hours', () => {
+  const r = classifySickChild(child({ fever: { present: true, malariaRisk: 'none' }, history: { antipyreticGiven: true } }));
+  const a = r.classifications.find((c) => c.id === 'fever').actions.find((x) => x.id === 'para-now');
+  assert.match(a.dose.given, /do not repeat within 4 hours/);
+});
+
+test('vitamin A and mebendazole given recently are held, not re-dosed', () => {
+  const r = classifySickChild(child({
+    fever: { present: true, measlesNow: true },
+    anaemia: { pallor: 'some' },
+    history: { vitAWithinMonth: true, mebendazoleWithin6mo: true },
+  }));
+  const va = r.classifications.flatMap((c) => c.actions).find((a) => a.id === 'vitA');
+  const meb = r.classifications.flatMap((c) => c.actions).find((a) => a.id === 'meb');
+  assert.match(va.dose.hold, /past month/);
+  assert.match(meb.dose.hold, /past 6 months/);
+});
+
+test('prematurity adds the neonatal gentamicin interval', () => {
+  const r = classifyYoungInfant(infant({ weightKg: 2.2, ageDays: 5, severe: { notFeedingWell: true }, history: { preterm: true } }));
+  const a = r.classifications.find((c) => c.id === 'very-severe-disease-infant').actions.find((x) => x.id === 'im-abx');
+  assert.match(a.dose.preterm, /24-hourly/);
+});
