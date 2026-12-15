@@ -293,6 +293,19 @@ footer {
 }
 .dose b { color: #08243d; }
 .dose .dose-warn { color: #9c0b4d; font-weight: 600; }
+.dose .dose-check { display: block; margin-top: 7px; padding-top: 6px; border-top: 1px dotted #a9c3dd; font-size: 11.5px; font-weight: 700; color: #8a5a00; }
+
+.warncard {
+  background: #fff3cc;
+  border: 1px solid #e8cf8a;
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  line-height: 1.4;
+  color: #5c3d00;
+}
+.warncard b { color: #4a3000; }
 .dose .dose-warn b { color: #9c0b4d; }
 
 .quick { margin: 0; padding-left: 20px; }
@@ -406,6 +419,9 @@ details.ref .body ul { padding-left: 18px; margin: 6px 0; }
   .dose b { color: #ffffff; }
   .banner { box-shadow: none; }
   .return { background: #2a220c; border-color: #4a3a12; }
+  .warncard { background: #33280c; border-color: #5c4a16; color: #ffe6a8; }
+  .warncard b { color: #fff1c8; }
+  .dose .dose-check { color: #f0c96a; border-top-color: #2d4c72; }
   .return h3 { color: #f0c96a; }
   .return li { color: #f2e2b8; }
   footer { background: linear-gradient(to top, #0b1220 62%, rgba(11, 18, 32, 0)); }

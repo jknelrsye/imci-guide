@@ -565,7 +565,8 @@ function doseHTML(d) {
     if (k === 'warning') { rows.push(`<span class="dose-warn"><b>Check:</b> ${esc(v)}</span>`); continue; }
     rows.push(`<span><b>${esc(DOSE_LABELS[k] || k)}:</b> ${esc(v)}${k === 'packets' ? ' packets' : ''}</span>`);
   }
-  return rows.length ? `<div class="dose">${rows.join('')}</div>` : '';
+  if (!rows.length) return '';
+  return `<div class="dose">${rows.join('')}<span class="dose-check">Double-check: weight, strength on the label, and volume.</span></div>`;
 }
 
 function findingsRows() {
@@ -738,6 +739,8 @@ function resultHTML(r) {
     followUp ? `Follow-up: ${followUp} days` : 'Refer urgently.',
     'ASSESSMENT SUMMARY',
     ...findings.map(([k, v]) => `  ${k}: ${v}`),
+    '',
+    'CHECK EVERY DOSE: weight, strength (mg/ml or mg/5 ml) and volume, against the chart and the stock before giving.',
   ].join('\n');
 
   const quick = (top ? top.actions : []).filter((a) => a.id !== 'return1' && !(a.dose && a.dose.hold)).slice(0, 3);
@@ -747,6 +750,9 @@ function resultHTML(r) {
     <span class="lbl">${headline}</span>
     <h2>${esc(subline)}</h2>
     <p>${r.urgentReferral ? 'Give the pre-referral treatments below, then send to hospital.' : followUp ? `Follow-up in ${followUp} day${followUp === 1 ? '' : 's'}.` : 'Complete the treatment below.'}</p>
+  </div>
+  <div class="warncard">
+    <b>Double-check every dose before you give it.</b> Confirm the weight, the strength printed on the bottle or ampoule, and the volume. A wrong weight or a different concentration is the commonest prescribing error — the app cannot see either.
   </div>
   ${quick.length ? `<div class="card">
     <div class="grp" style="font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:8px">Do now</div>
